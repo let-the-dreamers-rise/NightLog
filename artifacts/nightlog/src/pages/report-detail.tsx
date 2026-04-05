@@ -1,5 +1,9 @@
 import { Layout } from "@/components/layout";
-import { useGetWeeklyReport, getGetWeeklyReportQueryKey } from "@workspace/api-client-react";
+import {
+  useGetWeeklyReport,
+  useShareWeeklyReport,
+  getGetWeeklyReportQueryKey,
+} from "@workspace/api-client-react";
 import { useParams, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,7 +13,6 @@ import { ArrowLeft, Sparkles, Copy, Share2, Loader2 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -18,31 +21,32 @@ export default function ReportDetail() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [sharingLoading, setSharingLoading] = useState(false);
 
-  const { data: report, isLoading } = useGetWeeklyReport(id!, { query: { enabled: !!id, queryKey: getGetWeeklyReportQueryKey(id!) } });
+  const { data: report, isLoading } = useGetWeeklyReport(id!, {
+    query: { enabled: !!id, queryKey: getGetWeeklyReportQueryKey(id!) },
+  });
 
-  const handleToggleShare = async (share: boolean) => {
+  const shareMutation = useShareWeeklyReport();
+
+  const handleToggleShare = (share: boolean) => {
     if (!report) return;
-    setSharingLoading(true);
-    try {
-      const res = await fetch(`/api/reports/weekly/${report.id}/share`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ share }),
-      });
-      if (!res.ok) throw new Error("Failed to update share status");
-      queryClient.invalidateQueries({ queryKey: getGetWeeklyReportQueryKey(report.id) });
-      toast({ title: share ? "Report shared publicly" : "Report is now private" });
-    } catch {
-      toast({ title: "Failed to update sharing", variant: "destructive" });
-    } finally {
-      setSharingLoading(false);
-    }
+    shareMutation.mutate(
+      { id: report.id, data: { share } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetWeeklyReportQueryKey(report.id) });
+          toast({ title: share ? "Report shared publicly" : "Report is now private" });
+        },
+        onError: () => {
+          toast({ title: "Failed to update sharing", variant: "destructive" });
+        },
+      }
+    );
   };
 
-  const shareUrl = (report as unknown as { shareToken?: string | null })?.shareToken
-    ? `${window.location.origin}${basePath}/reports/shared/${(report as unknown as { shareToken: string }).shareToken}`
+  const shareToken = report?.shareToken;
+  const shareUrl = shareToken
+    ? `${window.location.origin}${basePath}/reports/shared/${shareToken}`
     : null;
 
   const copyShareUrl = () => {
@@ -69,19 +73,25 @@ export default function ReportDetail() {
       <Layout>
         <div className="text-center py-20">
           <p className="text-muted-foreground">Report not found.</p>
-          <Button variant="ghost" onClick={() => setLocation("/reports")} className="mt-4">Back to Reports</Button>
+          <Button variant="ghost" onClick={() => setLocation("/reports")} className="mt-4">
+            Back to Reports
+          </Button>
         </div>
       </Layout>
     );
   }
 
-  const isShared = !!(report as unknown as { shareToken?: string | null })?.shareToken;
+  const isShared = !!shareToken;
 
   return (
     <Layout>
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
-          <Button variant="ghost" onClick={() => setLocation("/reports")} className="text-muted-foreground hover:text-foreground -ml-2">
+          <Button
+            variant="ghost"
+            onClick={() => setLocation("/reports")}
+            className="text-muted-foreground hover:text-foreground -ml-2"
+          >
             <ArrowLeft className="mr-2 h-4 w-4" /> Reports
           </Button>
         </div>
@@ -91,10 +101,16 @@ export default function ReportDetail() {
             <Sparkles className="h-3.5 w-3.5 text-primary" />
             <span>Mind Report</span>
           </div>
-          <h1 className="text-3xl font-serif font-medium text-foreground" data-testid="report-title">
-            Week of {format(parseISO(report.weekStart), "MMMM d")} &mdash; {format(parseISO(report.weekEnd), "MMMM d, yyyy")}
+          <h1
+            className="text-3xl font-serif font-medium text-foreground"
+            data-testid="report-title"
+          >
+            Week of {format(parseISO(report.weekStart), "MMMM d")} &mdash;{" "}
+            {format(parseISO(report.weekEnd), "MMMM d, yyyy")}
           </h1>
-          <p className="text-muted-foreground mt-1">{report.dreamCount} dream{report.dreamCount !== 1 ? "s" : ""} this week</p>
+          <p className="text-muted-foreground mt-1">
+            {report.dreamCount} dream{report.dreamCount !== 1 ? "s" : ""} this week
+          </p>
         </div>
 
         {/* Highlights */}
@@ -103,16 +119,30 @@ export default function ReportDetail() {
             {report.dominantEmotion && (
               <Card className="bg-accent/10 border-accent/20 flex-1 min-w-[140px]">
                 <CardContent className="p-4 text-center">
-                  <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1">Dominant Emotion</p>
-                  <p className="text-lg font-serif font-medium text-accent capitalize" data-testid="dominant-emotion">{report.dominantEmotion}</p>
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1">
+                    Dominant Emotion
+                  </p>
+                  <p
+                    className="text-lg font-serif font-medium text-accent capitalize"
+                    data-testid="dominant-emotion"
+                  >
+                    {report.dominantEmotion}
+                  </p>
                 </CardContent>
               </Card>
             )}
             {report.dominantArchetype && (
               <Card className="bg-primary/10 border-primary/20 flex-1 min-w-[140px]">
                 <CardContent className="p-4 text-center">
-                  <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1">Dominant Archetype</p>
-                  <p className="text-lg font-serif font-medium text-primary capitalize" data-testid="dominant-archetype">{report.dominantArchetype}</p>
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1">
+                    Dominant Archetype
+                  </p>
+                  <p
+                    className="text-lg font-serif font-medium text-primary capitalize"
+                    data-testid="dominant-archetype"
+                  >
+                    {report.dominantArchetype}
+                  </p>
                 </CardContent>
               </Card>
             )}
@@ -123,10 +153,18 @@ export default function ReportDetail() {
         {report.topSymbols.length > 0 && (
           <Card className="bg-card/40 border-white/5">
             <CardContent className="p-5">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Recurring Symbols</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                Recurring Symbols
+              </h2>
               <div className="flex flex-wrap gap-2">
-                {report.topSymbols.map(s => (
-                  <span key={s} className="px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-sm capitalize" data-testid={`symbol-${s}`}>{s}</span>
+                {report.topSymbols.map((s) => (
+                  <span
+                    key={s}
+                    className="px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-sm capitalize"
+                    data-testid={`symbol-${s}`}
+                  >
+                    {s}
+                  </span>
                 ))}
               </div>
             </CardContent>
@@ -137,8 +175,15 @@ export default function ReportDetail() {
         {report.summary && (
           <Card className="bg-card/40 border-white/5">
             <CardContent className="p-5">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Weekly Summary</h2>
-              <p className="text-foreground/80 leading-relaxed text-sm" data-testid="report-summary">{report.summary}</p>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                Weekly Summary
+              </h2>
+              <p
+                className="text-foreground/80 leading-relaxed text-sm"
+                data-testid="report-summary"
+              >
+                {report.summary}
+              </p>
             </CardContent>
           </Card>
         )}
@@ -147,11 +192,15 @@ export default function ReportDetail() {
         {report.insights.length > 0 && (
           <Card className="bg-card/40 border-white/5">
             <CardContent className="p-5">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-4">Insights</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-4">
+                Insights
+              </h2>
               <ul className="space-y-3">
                 {report.insights.map((insight, i) => (
                   <li key={i} className="flex gap-3 text-sm" data-testid={`insight-${i}`}>
-                    <span className="h-5 w-5 rounded-full bg-primary/20 text-primary flex items-center justify-center flex-shrink-0 text-xs font-bold mt-0.5">{i + 1}</span>
+                    <span className="h-5 w-5 rounded-full bg-primary/20 text-primary flex items-center justify-center flex-shrink-0 text-xs font-bold mt-0.5">
+                      {i + 1}
+                    </span>
                     <p className="text-foreground/80 leading-relaxed">{insight}</p>
                   </li>
                 ))}
@@ -169,26 +218,40 @@ export default function ReportDetail() {
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <Label htmlFor="share-report-toggle" className="text-foreground">Share publicly</Label>
-                  <p className="text-xs text-muted-foreground mt-0.5">Anyone with the link can view this report</p>
+                  <Label htmlFor="share-report-toggle" className="text-foreground">
+                    Share publicly
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Anyone with the link can view this report
+                  </p>
                 </div>
                 <Switch
                   id="share-report-toggle"
                   checked={isShared}
                   onCheckedChange={(v) => handleToggleShare(v)}
-                  disabled={sharingLoading}
+                  disabled={shareMutation.isPending}
                   data-testid="share-report-toggle"
                 />
               </div>
-              {sharingLoading && (
+              {shareMutation.isPending && (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="h-3 w-3 animate-spin" /> Updating...
                 </div>
               )}
               {isShared && shareUrl && (
                 <div className="flex items-center gap-2 p-3 bg-background/50 rounded-lg border border-white/5">
-                  <input readOnly value={shareUrl} className="flex-1 bg-transparent text-xs text-muted-foreground outline-none min-w-0 truncate" data-testid="report-share-url" />
-                  <Button size="sm" variant="ghost" onClick={copyShareUrl} data-testid="copy-report-share-url">
+                  <input
+                    readOnly
+                    value={shareUrl}
+                    className="flex-1 bg-transparent text-xs text-muted-foreground outline-none min-w-0 truncate"
+                    data-testid="report-share-url"
+                  />
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={copyShareUrl}
+                    data-testid="copy-report-share-url"
+                  >
                     <Copy className="h-3 w-3" />
                   </Button>
                 </div>

@@ -314,6 +314,7 @@ export const ListWeeklyReportsResponseItem = zod.object({
   summary: zod.string().nullish(),
   insights: zod.array(zod.string()),
   imageUrl: zod.string().nullish(),
+  shareToken: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 export const ListWeeklyReportsResponse = zod.array(
@@ -336,6 +337,7 @@ export const GenerateWeeklyReportResponse = zod.object({
   summary: zod.string().nullish(),
   insights: zod.array(zod.string()),
   imageUrl: zod.string().nullish(),
+  shareToken: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 
@@ -358,8 +360,63 @@ export const GetWeeklyReportResponse = zod.object({
   summary: zod.string().nullish(),
   insights: zod.array(zod.string()),
   imageUrl: zod.string().nullish(),
+  shareToken: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
+
+/**
+ * Generates a public share token for the report (share=true) or removes it (share=false)
+ * @summary Share or unshare a weekly report
+ */
+export const ShareWeeklyReportParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ShareWeeklyReportBody = zod.object({
+  share: zod
+    .boolean()
+    .describe("true to generate\/keep share token, false to remove it"),
+});
+
+export const ShareWeeklyReportResponse = zod.object({
+  id: zod.string(),
+  userId: zod.string(),
+  weekStart: zod.coerce.date(),
+  weekEnd: zod.coerce.date(),
+  dreamCount: zod.number(),
+  dominantEmotion: zod.string().nullish(),
+  dominantArchetype: zod.string().nullish(),
+  topSymbols: zod.array(zod.string()),
+  summary: zod.string().nullish(),
+  insights: zod.array(zod.string()),
+  imageUrl: zod.string().nullish(),
+  shareToken: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * No authentication required. Returns a subset of report fields.
+ * @summary Get a public shared weekly report by token
+ */
+export const GetSharedWeeklyReportParams = zod.object({
+  shareToken: zod.coerce.string(),
+});
+
+export const GetSharedWeeklyReportResponse = zod
+  .object({
+    id: zod.string(),
+    weekStart: zod.coerce.date(),
+    weekEnd: zod.coerce.date(),
+    dreamCount: zod.number(),
+    dominantEmotion: zod.string().nullish(),
+    dominantArchetype: zod.string().nullish(),
+    topSymbols: zod.array(zod.string()),
+    summary: zod.string().nullish(),
+    insights: zod.array(zod.string()),
+    imageUrl: zod.string().nullish(),
+    createdAt: zod.coerce.date(),
+  })
+  .describe("Public view of a shared weekly report (no userId)");
 
 /**
  * @summary List public dream repository

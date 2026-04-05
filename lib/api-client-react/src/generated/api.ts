@@ -26,8 +26,10 @@ import type {
   ListDreamsParams,
   ListRepositoryParams,
   PublicDream,
+  PublicWeeklyReport,
   RepositoryListResponse,
   ShareDreamBody,
+  ShareWeeklyReportBody,
   UpdateDreamBody,
   UpdateUserPreferencesBody,
   UserPreferences,
@@ -1040,6 +1042,190 @@ export function useGetWeeklyReport<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetWeeklyReportQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Generates a public share token for the report (share=true) or removes it (share=false)
+ * @summary Share or unshare a weekly report
+ */
+export const getShareWeeklyReportUrl = (id: string) => {
+  return `/api/reports/weekly/${id}/share`;
+};
+
+export const shareWeeklyReport = async (
+  id: string,
+  shareWeeklyReportBody: ShareWeeklyReportBody,
+  options?: RequestInit,
+): Promise<WeeklyReport> => {
+  return customFetch<WeeklyReport>(getShareWeeklyReportUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(shareWeeklyReportBody),
+  });
+};
+
+export const getShareWeeklyReportMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof shareWeeklyReport>>,
+    TError,
+    { id: string; data: BodyType<ShareWeeklyReportBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof shareWeeklyReport>>,
+  TError,
+  { id: string; data: BodyType<ShareWeeklyReportBody> },
+  TContext
+> => {
+  const mutationKey = ["shareWeeklyReport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof shareWeeklyReport>>,
+    { id: string; data: BodyType<ShareWeeklyReportBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return shareWeeklyReport(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ShareWeeklyReportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof shareWeeklyReport>>
+>;
+export type ShareWeeklyReportMutationBody = BodyType<ShareWeeklyReportBody>;
+export type ShareWeeklyReportMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Share or unshare a weekly report
+ */
+export const useShareWeeklyReport = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof shareWeeklyReport>>,
+    TError,
+    { id: string; data: BodyType<ShareWeeklyReportBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof shareWeeklyReport>>,
+  TError,
+  { id: string; data: BodyType<ShareWeeklyReportBody> },
+  TContext
+> => {
+  return useMutation(getShareWeeklyReportMutationOptions(options));
+};
+
+/**
+ * No authentication required. Returns a subset of report fields.
+ * @summary Get a public shared weekly report by token
+ */
+export const getGetSharedWeeklyReportUrl = (shareToken: string) => {
+  return `/api/reports/shared/${shareToken}`;
+};
+
+export const getSharedWeeklyReport = async (
+  shareToken: string,
+  options?: RequestInit,
+): Promise<PublicWeeklyReport> => {
+  return customFetch<PublicWeeklyReport>(
+    getGetSharedWeeklyReportUrl(shareToken),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetSharedWeeklyReportQueryKey = (shareToken: string) => {
+  return [`/api/reports/shared/${shareToken}`] as const;
+};
+
+export const getGetSharedWeeklyReportQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSharedWeeklyReport>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  shareToken: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSharedWeeklyReport>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetSharedWeeklyReportQueryKey(shareToken);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getSharedWeeklyReport>>
+  > = ({ signal }) =>
+    getSharedWeeklyReport(shareToken, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!shareToken,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSharedWeeklyReport>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSharedWeeklyReportQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSharedWeeklyReport>>
+>;
+export type GetSharedWeeklyReportQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get a public shared weekly report by token
+ */
+
+export function useGetSharedWeeklyReport<
+  TData = Awaited<ReturnType<typeof getSharedWeeklyReport>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  shareToken: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSharedWeeklyReport>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSharedWeeklyReportQueryOptions(
+    shareToken,
+    options,
+  );
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

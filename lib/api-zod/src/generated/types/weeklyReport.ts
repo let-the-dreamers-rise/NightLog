@@ -22,5 +22,7 @@ export interface WeeklyReport {
   insights: string[];
   /** @nullable */
   imageUrl?: string | null;
+  /** @nullable */
+  shareToken?: string | null;
   createdAt: Date;
 }

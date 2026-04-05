@@ -303,6 +303,64 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /reports/weekly/{id}/share:
+    post:
+      operationId: shareWeeklyReport
+      tags: [reports]
+      summary: Share or unshare a weekly report
+      description: Generates a public share token for the report (share=true) or removes it (share=false)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShareWeeklyReportBody"
+      responses:
+        "200":
+          description: Updated report with share token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyReport"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /reports/shared/{shareToken}:
+    get:
+      operationId: getSharedWeeklyReport
+      tags: [reports]
+      summary: Get a public shared weekly report by token
+      description: No authentication required. Returns a subset of report fields.
+      parameters:
+        - name: shareToken
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Public weekly report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicWeeklyReport"
+        "404":
+          description: Not found or not shared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /repository:
     get:
       operationId: listRepository
@@ -699,6 +757,8 @@ components:
             type: string
         imageUrl:
           type: ["string", "null"]
+        shareToken:
+          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time
@@ -739,6 +799,57 @@ components:
         - defaultAnonymous
         - emailWeeklyReport
         - theme
+
+    ShareWeeklyReportBody:
+      type: object
+      properties:
+        share:
+          type: boolean
+          description: "true to generate/keep share token, false to remove it"
+      required:
+        - share
+
+    PublicWeeklyReport:
+      type: object
+      description: Public view of a shared weekly report (no userId)
+      properties:
+        id:
+          type: string
+        weekStart:
+          type: string
+          format: date
+        weekEnd:
+          type: string
+          format: date
+        dreamCount:
+          type: integer
+        dominantEmotion:
+          type: ["string", "null"]
+        dominantArchetype:
+          type: ["string", "null"]
+        topSymbols:
+          type: array
+          items:
+            type: string
+        summary:
+          type: ["string", "null"]
+        insights:
+          type: array
+          items:
+            type: string
+        imageUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - weekStart
+        - weekEnd
+        - dreamCount
+        - topSymbols
+        - insights
+        - createdAt
 
     UpdateUserPreferencesBody:
       type: object

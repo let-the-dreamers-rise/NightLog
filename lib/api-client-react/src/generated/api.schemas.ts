@@ -138,6 +138,8 @@ export interface WeeklyReport {
   insights: string[];
   /** @nullable */
   imageUrl?: string | null;
+  /** @nullable */
+  shareToken?: string | null;
   createdAt: string;
 }
 
@@ -151,6 +153,32 @@ export interface UserPreferences {
   defaultAnonymous: boolean;
   emailWeeklyReport: boolean;
   theme: string;
+}
+
+export interface ShareWeeklyReportBody {
+  /** true to generate/keep share token, false to remove it */
+  share: boolean;
+}
+
+/**
+ * Public view of a shared weekly report (no userId)
+ */
+export interface PublicWeeklyReport {
+  id: string;
+  weekStart: string;
+  weekEnd: string;
+  dreamCount: number;
+  /** @nullable */
+  dominantEmotion?: string | null;
+  /** @nullable */
+  dominantArchetype?: string | null;
+  topSymbols: string[];
+  /** @nullable */
+  summary?: string | null;
+  insights: string[];
+  /** @nullable */
+  imageUrl?: string | null;
+  createdAt: string;
 }
 
 export interface UpdateUserPreferencesBody {

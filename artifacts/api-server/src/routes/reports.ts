@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { weeklyReportsTable, dreamsTable } from "@workspace/db";
-import { eq, and, desc, gte, lte, sql } from "drizzle-orm";
+import { eq, and, desc, sql } from "drizzle-orm";
 import { requireAuth, type AuthenticatedRequest } from "../lib/auth";
 import { generateWeeklyReportWithAI } from "../lib/aiService";
+import { ShareWeeklyReportBody } from "@workspace/api-zod";
 
 const router = Router();
 
@@ -102,7 +103,13 @@ router.get("/reports/weekly/:id", requireAuth, async (req, res): Promise<void> =
 router.post("/reports/weekly/:id/share", requireAuth, async (req, res): Promise<void> => {
   const authReq = req as AuthenticatedRequest;
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const { share } = req.body as { share?: boolean };
+
+  const parseResult = ShareWeeklyReportBody.safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+  const { share } = parseResult.data;
 
   const [report] = await db.select().from(weeklyReportsTable).where(and(eq(weeklyReportsTable.id, id), eq(weeklyReportsTable.userId, authReq.userId)));
   if (!report) {
