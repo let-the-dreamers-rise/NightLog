@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { dreamsTable } from "@workspace/db";
-import { eq, and, desc, sql, ilike, arrayContains } from "drizzle-orm";
+import { eq, and, desc, sql, ilike, arrayContains, isNull } from "drizzle-orm";
 import { requireAuth, type AuthenticatedRequest } from "../lib/auth";
 import { analyzeDreamWithAI, generateDreamImage } from "../lib/aiService";
 import { ListDreamsQueryParams, CreateDreamBody, UpdateDreamBody, ShareDreamBody } from "@workspace/api-zod";
@@ -19,7 +19,7 @@ router.get("/dreams", requireAuth, async (req, res): Promise<void> => {
   const { page = 1, limit = 12, search, emotion, symbol, archetype } = parseResult.data;
   const offset = (page - 1) * limit;
 
-  let conditions = [eq(dreamsTable.userId, authReq.userId)];
+  let conditions = [eq(dreamsTable.userId, authReq.userId), isNull(dreamsTable.archivedAt)];
 
   if (search) {
     conditions.push(
@@ -82,13 +82,13 @@ router.get("/dreams/stats/summary", requireAuth, async (req, res): Promise<void>
   const userId = authReq.userId;
 
   const [totalResult, analyzedResult, lucidResult, recentDreams] = await Promise.all([
-    db.select({ count: sql<number>`count(*)::int` }).from(dreamsTable).where(eq(dreamsTable.userId, userId)),
-    db.select({ count: sql<number>`count(*)::int` }).from(dreamsTable).where(and(eq(dreamsTable.userId, userId), eq(dreamsTable.analysisStatus, "complete"))),
-    db.select({ count: sql<number>`count(*)::int` }).from(dreamsTable).where(and(eq(dreamsTable.userId, userId), eq(dreamsTable.lucid, true))),
-    db.select().from(dreamsTable).where(eq(dreamsTable.userId, userId)).orderBy(desc(dreamsTable.dreamedAt)).limit(5),
+    db.select({ count: sql<number>`count(*)::int` }).from(dreamsTable).where(and(eq(dreamsTable.userId, userId), isNull(dreamsTable.archivedAt))),
+    db.select({ count: sql<number>`count(*)::int` }).from(dreamsTable).where(and(eq(dreamsTable.userId, userId), eq(dreamsTable.analysisStatus, "complete"), isNull(dreamsTable.archivedAt))),
+    db.select({ count: sql<number>`count(*)::int` }).from(dreamsTable).where(and(eq(dreamsTable.userId, userId), eq(dreamsTable.lucid, true), isNull(dreamsTable.archivedAt))),
+    db.select().from(dreamsTable).where(and(eq(dreamsTable.userId, userId), isNull(dreamsTable.archivedAt))).orderBy(desc(dreamsTable.dreamedAt)).limit(5),
   ]);
 
-  const allAnalyzed = await db.select({ emotions: dreamsTable.emotions, symbols: dreamsTable.symbols, archetypes: dreamsTable.archetypes, dreamedAt: dreamsTable.dreamedAt }).from(dreamsTable).where(and(eq(dreamsTable.userId, userId), eq(dreamsTable.analysisStatus, "complete")));
+  const allAnalyzed = await db.select({ emotions: dreamsTable.emotions, symbols: dreamsTable.symbols, archetypes: dreamsTable.archetypes, dreamedAt: dreamsTable.dreamedAt }).from(dreamsTable).where(and(eq(dreamsTable.userId, userId), eq(dreamsTable.analysisStatus, "complete"), isNull(dreamsTable.archivedAt)));
 
   const emotionCounts: Record<string, number> = {};
   const symbolCounts: Record<string, number> = {};
@@ -177,8 +177,12 @@ router.delete("/dreams/:id", requireAuth, async (req, res): Promise<void> => {
   const authReq = req as AuthenticatedRequest;
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  const [deleted] = await db.delete(dreamsTable).where(and(eq(dreamsTable.id, id), eq(dreamsTable.userId, authReq.userId))).returning();
-  if (!deleted) {
+  const [archived] = await db
+    .update(dreamsTable)
+    .set({ archivedAt: new Date() })
+    .where(and(eq(dreamsTable.id, id), eq(dreamsTable.userId, authReq.userId), isNull(dreamsTable.archivedAt)))
+    .returning();
+  if (!archived) {
     res.status(404).json({ error: "Dream not found" });
     return;
   }

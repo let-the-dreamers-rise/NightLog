@@ -21,6 +21,7 @@ export const dreamsTable = pgTable("dreams", {
   isPublic: boolean("is_public").notNull().default(false),
   isAnonymous: boolean("is_anonymous").notNull().default(true),
   shareToken: text("share_token"),
+  archivedAt: timestamp("archived_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
