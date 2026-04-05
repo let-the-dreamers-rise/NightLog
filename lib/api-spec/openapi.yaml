@@ -3,13 +3,23 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: NightLog API - AI-powered dream journaling platform
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: dreams
+    description: Dream journal entries
+  - name: analysis
+    description: AI dream analysis
+  - name: reports
+    description: Weekly mind reports
+  - name: repository
+    description: Public dream repository
+  - name: users
+    description: User preferences and stats
 paths:
   /healthz:
     get:
@@ -24,6 +34,366 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /dreams:
+    get:
+      operationId: listDreams
+      tags: [dreams]
+      summary: List user dreams
+      description: Returns paginated list of the user's dreams
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 12
+        - name: search
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: emotion
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: symbol
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: archetype
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: List of dreams
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DreamListResponse"
+    post:
+      operationId: createDream
+      tags: [dreams]
+      summary: Create a new dream entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDreamBody"
+      responses:
+        "201":
+          description: Dream created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dream"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /dreams/{id}:
+    get:
+      operationId: getDream
+      tags: [dreams]
+      summary: Get a single dream
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dream entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dream"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateDream
+      tags: [dreams]
+      summary: Update a dream entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDreamBody"
+      responses:
+        "200":
+          description: Updated dream
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dream"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteDream
+      tags: [dreams]
+      summary: Delete a dream entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /dreams/{id}/analyze:
+    post:
+      operationId: analyzeDream
+      tags: [analysis]
+      summary: Trigger AI analysis for a dream
+      description: Runs Anthropic AI to extract symbols, emotions, archetypes; generates artwork image
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Analysis complete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dream"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /dreams/{id}/share:
+    post:
+      operationId: shareDream
+      tags: [dreams]
+      summary: Toggle public sharing for a dream
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShareDreamBody"
+      responses:
+        "200":
+          description: Share settings updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dream"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /dreams/stats/summary:
+    get:
+      operationId: getDreamStats
+      tags: [dreams]
+      summary: Get dream statistics summary
+      description: Returns totals, top emotions, top symbols, top archetypes for the user
+      responses:
+        "200":
+          description: Dream statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DreamStats"
+
+  /reports/weekly:
+    get:
+      operationId: listWeeklyReports
+      tags: [reports]
+      summary: List weekly mind reports
+      responses:
+        "200":
+          description: List of weekly reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WeeklyReport"
+
+  /reports/weekly/generate:
+    post:
+      operationId: generateWeeklyReport
+      tags: [reports]
+      summary: Generate this week's mind report
+      description: Triggers AI to produce a weekly mind report from the past 7 days of dreams
+      responses:
+        "200":
+          description: Report generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyReport"
+        "400":
+          description: Not enough dreams this week
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /reports/weekly/{id}:
+    get:
+      operationId: getWeeklyReport
+      tags: [reports]
+      summary: Get a single weekly report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Weekly report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyReport"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /repository:
+    get:
+      operationId: listRepository
+      tags: [repository]
+      summary: List public dream repository
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: search
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: emotion
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: archetype
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Public dreams
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryListResponse"
+
+  /repository/{shareToken}:
+    get:
+      operationId: getSharedDream
+      tags: [repository]
+      summary: Get a publicly shared dream by token (no auth required)
+      parameters:
+        - name: shareToken
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Shared dream
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicDream"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/me/preferences:
+    get:
+      operationId: getUserPreferences
+      tags: [users]
+      summary: Get user preferences
+      responses:
+        "200":
+          description: User preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPreferences"
+    patch:
+      operationId: updateUserPreferences
+      tags: [users]
+      summary: Update user preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserPreferencesBody"
+      responses:
+        "200":
+          description: Updated preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPreferences"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +404,354 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Dream:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        dreamedAt:
+          type: string
+          format: date
+        mood:
+          type: ["string", "null"]
+          description: User-reported mood (happy, anxious, sad, neutral, peaceful, terrified)
+        lucid:
+          type: boolean
+        analysisStatus:
+          type: string
+          description: pending | processing | complete | failed
+        symbols:
+          type: array
+          items:
+            type: string
+        emotions:
+          type: array
+          items:
+            type: string
+        archetypes:
+          type: array
+          items:
+            type: string
+        interpretation:
+          type: ["string", "null"]
+        imageUrl:
+          type: ["string", "null"]
+        isPublic:
+          type: boolean
+        isAnonymous:
+          type: boolean
+        shareToken:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - title
+        - content
+        - dreamedAt
+        - lucid
+        - analysisStatus
+        - symbols
+        - emotions
+        - archetypes
+        - isPublic
+        - isAnonymous
+        - createdAt
+        - updatedAt
+
+    PublicDream:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        dreamedAt:
+          type: string
+          format: date
+        mood:
+          type: ["string", "null"]
+        lucid:
+          type: boolean
+        symbols:
+          type: array
+          items:
+            type: string
+        emotions:
+          type: array
+          items:
+            type: string
+        archetypes:
+          type: array
+          items:
+            type: string
+        interpretation:
+          type: ["string", "null"]
+        imageUrl:
+          type: ["string", "null"]
+        authorName:
+          type: ["string", "null"]
+        shareToken:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - content
+        - dreamedAt
+        - lucid
+        - symbols
+        - emotions
+        - archetypes
+        - isPublic
+        - shareToken
+        - createdAt
+
+    CreateDreamBody:
+      type: object
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+        dreamedAt:
+          type: string
+          format: date
+        mood:
+          type: ["string", "null"]
+        lucid:
+          type: boolean
+          default: false
+      required:
+        - title
+        - content
+        - dreamedAt
+
+    UpdateDreamBody:
+      type: object
+      properties:
+        title:
+          type: ["string", "null"]
+        content:
+          type: ["string", "null"]
+        dreamedAt:
+          type: ["string", "null"]
+          format: date
+        mood:
+          type: ["string", "null"]
+        lucid:
+          type: ["boolean", "null"]
+
+    ShareDreamBody:
+      type: object
+      properties:
+        isPublic:
+          type: boolean
+        isAnonymous:
+          type: boolean
+      required:
+        - isPublic
+        - isAnonymous
+
+    DreamListResponse:
+      type: object
+      properties:
+        dreams:
+          type: array
+          items:
+            $ref: "#/components/schemas/Dream"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - dreams
+        - total
+        - page
+        - limit
+        - totalPages
+
+    RepositoryListResponse:
+      type: object
+      properties:
+        dreams:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicDream"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - dreams
+        - total
+        - page
+        - limit
+        - totalPages
+
+    DreamStats:
+      type: object
+      properties:
+        totalDreams:
+          type: integer
+        analyzedDreams:
+          type: integer
+        lucidDreams:
+          type: integer
+        streakDays:
+          type: integer
+        topEmotions:
+          type: array
+          items:
+            $ref: "#/components/schemas/TagCount"
+        topSymbols:
+          type: array
+          items:
+            $ref: "#/components/schemas/TagCount"
+        topArchetypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/TagCount"
+        recentDreams:
+          type: array
+          items:
+            $ref: "#/components/schemas/Dream"
+      required:
+        - totalDreams
+        - analyzedDreams
+        - lucidDreams
+        - streakDays
+        - topEmotions
+        - topSymbols
+        - topArchetypes
+        - recentDreams
+
+    TagCount:
+      type: object
+      properties:
+        tag:
+          type: string
+        count:
+          type: integer
+      required:
+        - tag
+        - count
+
+    WeeklyReport:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        weekStart:
+          type: string
+          format: date
+        weekEnd:
+          type: string
+          format: date
+        dreamCount:
+          type: integer
+        dominantEmotion:
+          type: ["string", "null"]
+        dominantArchetype:
+          type: ["string", "null"]
+        topSymbols:
+          type: array
+          items:
+            type: string
+        summary:
+          type: ["string", "null"]
+        insights:
+          type: array
+          items:
+            type: string
+        imageUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - weekStart
+        - weekEnd
+        - dreamCount
+        - topSymbols
+        - insights
+        - createdAt
+
+    UserPreferences:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        displayName:
+          type: ["string", "null"]
+        autoAnalyze:
+          type: boolean
+        defaultPublic:
+          type: boolean
+        defaultAnonymous:
+          type: boolean
+        emailWeeklyReport:
+          type: boolean
+        theme:
+          type: string
+      required:
+        - id
+        - userId
+        - autoAnalyze
+        - defaultPublic
+        - defaultAnonymous
+        - emailWeeklyReport
+        - theme
+
+    UpdateUserPreferencesBody:
+      type: object
+      properties:
+        displayName:
+          type: ["string", "null"]
+        autoAnalyze:
+          type: ["boolean", "null"]
+        defaultPublic:
+          type: ["boolean", "null"]
+        defaultAnonymous:
+          type: ["boolean", "null"]
+        emailWeeklyReport:
+          type: ["boolean", "null"]
+        theme:
+          type: ["string", "null"]
