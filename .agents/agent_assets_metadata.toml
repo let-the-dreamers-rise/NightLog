@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "Q8bd6bnuiNViHxHOg0eNu"
+uri = "file://artifacts/nightlog-mobile/assets/images/icon.png"
+type = "image"
+title = "nightlog mobile app icon"

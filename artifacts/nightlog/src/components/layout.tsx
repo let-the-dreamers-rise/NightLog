@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Book, LayoutDashboard, LineChart, Globe, Settings, LogOut, Menu } from "lucide-react";
+import { Book, LayoutDashboard, LineChart, Globe, Settings, LogOut, Menu, Moon, Plus } from "lucide-react";
 import { useClerk, useUser } from "@clerk/react";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
@@ -13,13 +13,11 @@ const navItems = [
   { name: "Explore", href: "/explore", icon: Globe },
 ];
 
-export function Layout({ children }: { children: React.ReactNode }) {
+function NavLinks({ onClose }: { onClose?: () => void }) {
   const [location] = useLocation();
   const { signOut } = useClerk();
-  const { user } = useUser();
-  const [open, setOpen] = useState(false);
 
-  const NavLinks = () => (
+  return (
     <>
       <div className="space-y-1 flex-1">
         {navItems.map((item) => {
@@ -28,105 +26,179 @@ export function Layout({ children }: { children: React.ReactNode }) {
           return (
             <Link key={item.href} href={item.href}>
               <div
-                onClick={() => setOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors cursor-pointer ${
+                onClick={onClose}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 cursor-pointer text-sm font-medium ${
                   isActive
-                    ? "bg-primary/20 text-primary-foreground font-medium"
+                    ? "sidebar-item-active text-white"
                     : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
                 }`}
               >
-                <Icon className="h-5 w-5" />
+                <Icon className={`h-4.5 w-4.5 ${isActive ? "text-primary" : ""}`} style={{ height: "18px", width: "18px" }} />
                 {item.name}
+                {isActive && (
+                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-primary animate-pulse-glow" />
+                )}
               </div>
             </Link>
           );
         })}
       </div>
-      <div className="pt-4 border-t border-border/50 space-y-1">
-        <Link href="/settings">
+
+      <div className="space-y-1">
+        <Link href="/journal/new">
           <div
-            onClick={() => setOpen(false)}
-            className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors cursor-pointer ${
-              location.startsWith("/settings")
-                ? "bg-primary/20 text-primary-foreground font-medium"
-                : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
-            }`}
+            onClick={onClose}
+            className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-primary/15 border border-primary/20 hover:bg-primary/25 transition-all duration-200 cursor-pointer text-sm font-medium text-primary mb-3"
           >
-            <Settings className="h-5 w-5" />
-            Settings
+            <Plus style={{ height: "16px", width: "16px" }} />
+            Record Dream
           </div>
         </Link>
-        <button
-          onClick={() => signOut()}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-muted-foreground hover:bg-destructive/20 hover:text-destructive-foreground transition-colors"
-        >
-          <LogOut className="h-5 w-5" />
-          Sign Out
-        </button>
+
+        <div className="pt-3 border-t border-border/30 space-y-1">
+          <Link href="/settings">
+            <div
+              onClick={onClose}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 cursor-pointer text-sm font-medium ${
+                location.startsWith("/settings")
+                  ? "sidebar-item-active text-white"
+                  : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
+              }`}
+            >
+              <Settings style={{ height: "18px", width: "18px" }} />
+              Settings
+            </div>
+          </Link>
+          <button
+            onClick={() => signOut()}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-red-400 transition-all duration-200 text-sm font-medium"
+          >
+            <LogOut style={{ height: "18px", width: "18px" }} />
+            Sign Out
+          </button>
+        </div>
       </div>
     </>
   );
+}
+
+export function Layout({ children }: { children: React.ReactNode }) {
+  const { user } = useUser();
+  const [open, setOpen] = useState(false);
 
   return (
     <div className="min-h-screen bg-background flex w-full relative">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-primary/10 via-background to-background pointer-events-none" />
-      
+      {/* Subtle ambient background */}
+      <div className="fixed top-0 right-0 w-[40%] h-[50%] bg-primary/6 rounded-full blur-[200px] pointer-events-none" />
+      <div className="fixed bottom-0 left-[20%] w-[30%] h-[40%] bg-accent/4 rounded-full blur-[180px] pointer-events-none" />
+
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex w-64 flex-col fixed inset-y-0 border-r border-border/50 bg-card/30 backdrop-blur-xl z-20">
-        <div className="p-6 flex items-center gap-2">
-          <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center border border-primary/30">
-            <span className="text-primary font-serif font-bold text-lg leading-none">N</span>
+      <aside className="hidden md:flex w-60 flex-col fixed inset-y-0 z-20 px-3 py-4" style={{
+        background: "rgba(10, 9, 20, 0.85)",
+        backdropFilter: "blur(24px)",
+        WebkitBackdropFilter: "blur(24px)",
+        borderRight: "1px solid rgba(255,255,255,0.05)",
+      }}>
+        {/* Logo */}
+        <Link href="/dashboard">
+          <div className="flex items-center gap-2.5 px-3 py-2 mb-6 cursor-pointer group">
+            <div className="h-8 w-8 rounded-xl bg-primary/20 flex items-center justify-center border border-primary/30 group-hover:glow-primary-sm transition-all">
+              <Moon className="h-4 w-4 text-primary" />
+            </div>
+            <span className="font-serif text-lg font-semibold tracking-tight text-foreground">NightLog</span>
           </div>
-          <span className="font-serif text-xl font-semibold tracking-tight text-foreground">NightLog</span>
-        </div>
-        <div className="flex-1 px-4 pb-4 flex flex-col">
+        </Link>
+
+        <div className="flex-1 flex flex-col overflow-y-auto">
           <NavLinks />
-          {user && (
-            <div className="mt-6 flex items-center gap-3 px-3 py-2">
-              <Avatar className="h-8 w-8 border border-white/10">
+        </div>
+
+        {/* User */}
+        {user && (
+          <div className="mt-4 pt-4 border-t border-border/20">
+            <div className="flex items-center gap-3 px-3 py-2 rounded-xl glass">
+              <Avatar className="h-8 w-8 border border-white/10 flex-shrink-0">
                 <AvatarImage src={user.imageUrl} />
-                <AvatarFallback className="bg-primary/20 text-primary-foreground">{user.firstName?.charAt(0) || "U"}</AvatarFallback>
+                <AvatarFallback className="bg-primary/20 text-primary text-xs">
+                  {user.firstName?.charAt(0) || "U"}
+                </AvatarFallback>
               </Avatar>
-              <div className="flex flex-col">
-                <span className="text-sm font-medium text-foreground">{user.firstName}</span>
-                <span className="text-xs text-muted-foreground truncate w-32">{user.primaryEmailAddress?.emailAddress}</span>
+              <div className="flex flex-col min-w-0">
+                <span className="text-xs font-medium text-foreground truncate">{user.firstName || "Dreamer"}</span>
+                <span className="text-xs text-muted-foreground/60 truncate">{user.primaryEmailAddress?.emailAddress}</span>
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </aside>
 
       {/* Mobile Header */}
-      <header className="md:hidden fixed top-0 inset-x-0 h-16 border-b border-border/50 bg-background/80 backdrop-blur-xl z-30 flex items-center justify-between px-4">
-        <div className="flex items-center gap-2">
-          <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center border border-primary/30">
-            <span className="text-primary font-serif font-bold text-sm leading-none">N</span>
+      <header
+        className="md:hidden fixed top-0 inset-x-0 h-14 z-30 flex items-center justify-between px-4"
+        style={{
+          background: "rgba(10, 9, 20, 0.9)",
+          backdropFilter: "blur(20px)",
+          WebkitBackdropFilter: "blur(20px)",
+          borderBottom: "1px solid rgba(255,255,255,0.05)",
+        }}
+      >
+        <Link href="/dashboard">
+          <div className="flex items-center gap-2 cursor-pointer">
+            <div className="h-7 w-7 rounded-lg bg-primary/20 flex items-center justify-center border border-primary/30">
+              <Moon className="h-3.5 w-3.5 text-primary" />
+            </div>
+            <span className="font-serif text-base font-semibold tracking-tight text-foreground">NightLog</span>
           </div>
-          <span className="font-serif text-lg font-semibold tracking-tight text-foreground">NightLog</span>
-        </div>
+        </Link>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="text-foreground">
-              <Menu className="h-5 w-5" />
+            <Button variant="ghost" size="icon" className="text-foreground h-8 w-8">
+              <Menu className="h-4 w-4" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-64 bg-card border-border/50 p-0 flex flex-col">
-            <div className="p-6 flex items-center gap-2">
-              <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center border border-primary/30">
-                <span className="text-primary font-serif font-bold text-lg leading-none">N</span>
+          <SheetContent
+            side="left"
+            className="w-60 p-0 flex flex-col px-3 py-4"
+            style={{
+              background: "rgba(10, 9, 20, 0.97)",
+              backdropFilter: "blur(24px)",
+              border: "none",
+              borderRight: "1px solid rgba(255,255,255,0.05)",
+            }}
+          >
+            <Link href="/dashboard">
+              <div className="flex items-center gap-2.5 px-3 py-2 mb-6 cursor-pointer">
+                <div className="h-8 w-8 rounded-xl bg-primary/20 flex items-center justify-center border border-primary/30">
+                  <Moon className="h-4 w-4 text-primary" />
+                </div>
+                <span className="font-serif text-lg font-semibold tracking-tight text-foreground">NightLog</span>
               </div>
-              <span className="font-serif text-xl font-semibold tracking-tight text-foreground">NightLog</span>
+            </Link>
+            <div className="flex-1 flex flex-col">
+              <NavLinks onClose={() => setOpen(false)} />
             </div>
-            <div className="flex-1 px-4 pb-4 flex flex-col">
-              <NavLinks />
-            </div>
+            {user && (
+              <div className="mt-4 pt-4 border-t border-border/20">
+                <div className="flex items-center gap-3 px-3 py-2 rounded-xl glass">
+                  <Avatar className="h-8 w-8 border border-white/10 flex-shrink-0">
+                    <AvatarImage src={user.imageUrl} />
+                    <AvatarFallback className="bg-primary/20 text-primary text-xs">
+                      {user.firstName?.charAt(0) || "U"}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-xs font-medium text-foreground truncate">{user.firstName || "Dreamer"}</span>
+                  </div>
+                </div>
+              </div>
+            )}
           </SheetContent>
         </Sheet>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 md:pl-64 pt-16 md:pt-0 relative z-10 w-full min-h-[100dvh] flex flex-col">
-        <div className="flex-1 p-4 md:p-8 max-w-5xl mx-auto w-full">
+      <main className="flex-1 md:pl-60 pt-14 md:pt-0 relative z-10 w-full min-h-[100dvh] flex flex-col">
+        <div className="flex-1 p-5 md:p-8 max-w-5xl mx-auto w-full">
           {children}
         </div>
       </main>
