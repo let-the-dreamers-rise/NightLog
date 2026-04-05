@@ -57,7 +57,7 @@ export default function RecordScreen() {
 
     try {
       const dream = await createDream.mutateAsync({
-        body: {
+        data: {
           title: title.trim(),
           content: content.trim(),
           dreamedAt,
@@ -68,7 +68,7 @@ export default function RecordScreen() {
 
       setAnalyzing(true);
       try {
-        await analyzeDream.mutateAsync({ path: { id: dream.id } });
+        await analyzeDream.mutateAsync({ id: dream.id });
       } catch {
       }
       setAnalyzing(false);

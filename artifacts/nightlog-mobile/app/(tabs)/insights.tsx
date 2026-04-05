@@ -152,7 +152,7 @@ export default function InsightsScreen() {
   async function handleGenerate() {
     setGenerating(true);
     try {
-      await generateReport.mutateAsync({});
+      await generateReport.mutateAsync();
       refetchReports();
     } catch {}
     setGenerating(false);

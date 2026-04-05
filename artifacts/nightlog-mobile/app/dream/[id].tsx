@@ -41,7 +41,7 @@ export default function DreamDetailScreen() {
   const isWeb = Platform.OS === "web";
   const bottomInset = isWeb ? 34 : insets.bottom + 20;
 
-  const { data: dream, isLoading, refetch } = useGetDream({ path: { id: id! } });
+  const { data: dream, isLoading, refetch } = useGetDream(id!);
   const analyzeDream = useAnalyzeDream();
   const shareDream = useShareDream();
   const deleteDream = useDeleteDream();
@@ -53,7 +53,7 @@ export default function DreamDetailScreen() {
     setAnalyzing(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      await analyzeDream.mutateAsync({ path: { id: dream.id } });
+      await analyzeDream.mutateAsync({ id: dream.id });
       refetch();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {
@@ -66,8 +66,8 @@ export default function DreamDetailScreen() {
     if (!dream) return;
     try {
       const updated = await shareDream.mutateAsync({
-        path: { id: dream.id },
-        body: { isPublic: !dream.isPublic, isAnonymous: true },
+        id: dream.id,
+        data: { isPublic: !dream.isPublic, isAnonymous: true },
       });
       refetch();
       if (updated.shareToken) {
@@ -85,7 +85,7 @@ export default function DreamDetailScreen() {
   async function handleDelete() {
     if (!dream) return;
     if (Platform.OS === "web") {
-      await deleteDream.mutateAsync({ path: { id: dream.id } });
+      await deleteDream.mutateAsync({ id: dream.id });
       router.back();
       return;
     }
@@ -99,7 +99,7 @@ export default function DreamDetailScreen() {
           style: "destructive",
           onPress: async () => {
             try {
-              await deleteDream.mutateAsync({ path: { id: dream.id } });
+              await deleteDream.mutateAsync({ id: dream.id });
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               router.back();
             } catch {}
@@ -135,7 +135,7 @@ export default function DreamDetailScreen() {
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
-      contentContainerStyle={[styles.content, { paddingBottom: bottomInset }]}
+      contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomInset }]}
       showsVerticalScrollIndicator={false}
     >
       {dream.imageUrl ? (
@@ -370,6 +370,9 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     fontFamily: "Inter_400Regular",
+  },
+  scrollContent: {
+    flexGrow: 1,
   },
   heroImage: {
     width: "100%",
