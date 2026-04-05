@@ -1,10 +1,9 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Platform,
   Pressable,
@@ -21,7 +20,6 @@ import {
   useGetDream,
   useAnalyzeDream,
   useShareDream,
-  useDeleteDream,
 } from "@workspace/api-client-react";
 
 const MOOD_COLORS: Record<string, string> = {
@@ -37,14 +35,12 @@ export default function DreamDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const isWeb = Platform.OS === "web";
   const bottomInset = isWeb ? 34 : insets.bottom + 20;
 
   const { data: dream, isLoading, refetch } = useGetDream(id!);
   const analyzeDream = useAnalyzeDream();
   const shareDream = useShareDream();
-  const deleteDream = useDeleteDream();
 
   const [analyzing, setAnalyzing] = useState(false);
 
@@ -80,33 +76,6 @@ export default function DreamDetailScreen() {
       }
       Haptics.selectionAsync();
     } catch {}
-  }
-
-  async function handleDelete() {
-    if (!dream) return;
-    if (Platform.OS === "web") {
-      await deleteDream.mutateAsync({ id: dream.id });
-      router.back();
-      return;
-    }
-    Alert.alert(
-      "Delete Dream",
-      "This dream will be permanently deleted. This cannot be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await deleteDream.mutateAsync({ id: dream.id });
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              router.back();
-            } catch {}
-          },
-        },
-      ]
-    );
   }
 
   if (isLoading) {
@@ -182,7 +151,7 @@ export default function DreamDetailScreen() {
               />
             </Pressable>
             <Pressable
-              onPress={handleDelete}
+              onPress={() => {}}
               style={[
                 styles.actionBtn,
                 {
@@ -192,7 +161,7 @@ export default function DreamDetailScreen() {
                 },
               ]}
             >
-              <Feather name="trash-2" size={16} color={colors.destructive} />
+              <Feather name="bookmark" size={16} color={colors.mutedForeground} />
             </Pressable>
           </View>
         </View>
