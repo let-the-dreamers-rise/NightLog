@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { dreamsTable, userPreferencesTable } from "@workspace/db";
-import { eq, and, desc, sql, arrayContains } from "drizzle-orm";
+import { eq, and, desc, sql, arrayContains, isNull } from "drizzle-orm";
 import { ListRepositoryQueryParams } from "@workspace/api-zod";
 
 const router = Router();
@@ -16,7 +16,7 @@ router.get("/repository", async (req, res): Promise<void> => {
   const { page = 1, limit = 20, search, emotion, archetype } = parseResult.data;
   const offset = (page - 1) * limit;
 
-  let conditions = [eq(dreamsTable.isPublic, true), eq(dreamsTable.analysisStatus, "complete")];
+  let conditions = [eq(dreamsTable.isPublic, true), eq(dreamsTable.analysisStatus, "complete"), isNull(dreamsTable.archivedAt)];
 
   if (search) {
     conditions.push(sql`(${dreamsTable.title} ILIKE ${`%${search}%`} OR ${dreamsTable.content} ILIKE ${`%${search}%`})`);
@@ -78,7 +78,7 @@ router.get("/repository", async (req, res): Promise<void> => {
 router.get("/repository/:shareToken", async (req, res): Promise<void> => {
   const shareToken = Array.isArray(req.params.shareToken) ? req.params.shareToken[0] : req.params.shareToken;
 
-  const [dream] = await db.select().from(dreamsTable).where(and(eq(dreamsTable.shareToken, shareToken), eq(dreamsTable.isPublic, true)));
+  const [dream] = await db.select().from(dreamsTable).where(and(eq(dreamsTable.shareToken, shareToken), eq(dreamsTable.isPublic, true), isNull(dreamsTable.archivedAt)));
 
   if (!dream) {
     res.status(404).json({ error: "Dream not found" });

@@ -139,7 +139,7 @@ router.get("/dreams/:id", requireAuth, async (req, res): Promise<void> => {
   const authReq = req as AuthenticatedRequest;
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  const [dream] = await db.select().from(dreamsTable).where(and(eq(dreamsTable.id, id), eq(dreamsTable.userId, authReq.userId)));
+  const [dream] = await db.select().from(dreamsTable).where(and(eq(dreamsTable.id, id), eq(dreamsTable.userId, authReq.userId), isNull(dreamsTable.archivedAt)));
   if (!dream) {
     res.status(404).json({ error: "Dream not found" });
     return;
@@ -165,7 +165,7 @@ router.patch("/dreams/:id", requireAuth, async (req, res): Promise<void> => {
   if (mood !== undefined) updates.mood = mood;
   if (lucid !== null && lucid !== undefined) updates.lucid = lucid;
 
-  const [updated] = await db.update(dreamsTable).set(updates).where(and(eq(dreamsTable.id, id), eq(dreamsTable.userId, authReq.userId))).returning();
+  const [updated] = await db.update(dreamsTable).set(updates).where(and(eq(dreamsTable.id, id), eq(dreamsTable.userId, authReq.userId), isNull(dreamsTable.archivedAt))).returning();
   if (!updated) {
     res.status(404).json({ error: "Dream not found" });
     return;
@@ -179,7 +179,7 @@ router.delete("/dreams/:id", requireAuth, async (req, res): Promise<void> => {
 
   const [archived] = await db
     .update(dreamsTable)
-    .set({ archivedAt: new Date() })
+    .set({ archivedAt: new Date(), isPublic: false, shareToken: null })
     .where(and(eq(dreamsTable.id, id), eq(dreamsTable.userId, authReq.userId), isNull(dreamsTable.archivedAt)))
     .returning();
   if (!archived) {
@@ -193,7 +193,7 @@ router.post("/dreams/:id/analyze", requireAuth, async (req, res): Promise<void> 
   const authReq = req as AuthenticatedRequest;
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
 
-  const [dream] = await db.select().from(dreamsTable).where(and(eq(dreamsTable.id, id), eq(dreamsTable.userId, authReq.userId)));
+  const [dream] = await db.select().from(dreamsTable).where(and(eq(dreamsTable.id, id), eq(dreamsTable.userId, authReq.userId), isNull(dreamsTable.archivedAt)));
   if (!dream) {
     res.status(404).json({ error: "Dream not found" });
     return;
@@ -251,7 +251,7 @@ router.post("/dreams/:id/share", requireAuth, async (req, res): Promise<void> =>
     isAnonymous,
     shareToken: isPublic ? shareToken : null,
     updatedAt: new Date(),
-  }).where(and(eq(dreamsTable.id, id), eq(dreamsTable.userId, authReq.userId))).returning();
+  }).where(and(eq(dreamsTable.id, id), eq(dreamsTable.userId, authReq.userId), isNull(dreamsTable.archivedAt))).returning();
 
   if (!updated) {
     res.status(404).json({ error: "Dream not found" });
