@@ -16,6 +16,7 @@ import Reports from "@/pages/reports";
 import ReportDetail from "@/pages/report-detail";
 import Explore from "@/pages/explore";
 import SharedDream from "@/pages/shared-dream";
+import SharedReport from "@/pages/shared-report";
 import Settings from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 
@@ -148,6 +149,8 @@ function ClerkProviderWithRoutes() {
           
           <Route path="/explore" component={Explore} />
           <Route path="/explore/:shareToken" component={SharedDream} />
+          
+          <Route path="/reports/shared/:shareToken" component={SharedReport} />
           
           <Route path="/settings" component={Settings} />
           

@@ -3,19 +3,53 @@ import { useGetWeeklyReport, getGetWeeklyReportQueryKey } from "@workspace/api-c
 import { useParams, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, Sparkles, Copy } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { ArrowLeft, Sparkles, Copy, Share2, Loader2 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 export default function ReportDetail() {
   const { id } = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [sharingLoading, setSharingLoading] = useState(false);
+
   const { data: report, isLoading } = useGetWeeklyReport(id!, { query: { enabled: !!id, queryKey: getGetWeeklyReportQueryKey(id!) } });
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    toast({ title: "Link copied" });
+  const handleToggleShare = async (share: boolean) => {
+    if (!report) return;
+    setSharingLoading(true);
+    try {
+      const res = await fetch(`/api/reports/weekly/${report.id}/share`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ share }),
+      });
+      if (!res.ok) throw new Error("Failed to update share status");
+      queryClient.invalidateQueries({ queryKey: getGetWeeklyReportQueryKey(report.id) });
+      toast({ title: share ? "Report shared publicly" : "Report is now private" });
+    } catch {
+      toast({ title: "Failed to update sharing", variant: "destructive" });
+    } finally {
+      setSharingLoading(false);
+    }
+  };
+
+  const shareUrl = (report as unknown as { shareToken?: string | null })?.shareToken
+    ? `${window.location.origin}${basePath}/reports/shared/${(report as unknown as { shareToken: string }).shareToken}`
+    : null;
+
+  const copyShareUrl = () => {
+    if (shareUrl) {
+      navigator.clipboard.writeText(shareUrl);
+      toast({ title: "Share link copied" });
+    }
   };
 
   if (isLoading) {
@@ -41,15 +75,14 @@ export default function ReportDetail() {
     );
   }
 
+  const isShared = !!(report as unknown as { shareToken?: string | null })?.shareToken;
+
   return (
     <Layout>
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <Button variant="ghost" onClick={() => setLocation("/reports")} className="text-muted-foreground hover:text-foreground -ml-2">
             <ArrowLeft className="mr-2 h-4 w-4" /> Reports
-          </Button>
-          <Button variant="ghost" size="sm" onClick={handleCopyLink} data-testid="copy-report-link">
-            <Copy className="mr-2 h-3 w-3" /> Copy Link
           </Button>
         </div>
 
@@ -126,6 +159,43 @@ export default function ReportDetail() {
             </CardContent>
           </Card>
         )}
+
+        {/* Share */}
+        <Card className="bg-card/40 border-white/5">
+          <CardContent className="p-5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-4 flex items-center gap-2">
+              <Share2 className="h-4 w-4" /> Share Report
+            </h2>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <Label htmlFor="share-report-toggle" className="text-foreground">Share publicly</Label>
+                  <p className="text-xs text-muted-foreground mt-0.5">Anyone with the link can view this report</p>
+                </div>
+                <Switch
+                  id="share-report-toggle"
+                  checked={isShared}
+                  onCheckedChange={(v) => handleToggleShare(v)}
+                  disabled={sharingLoading}
+                  data-testid="share-report-toggle"
+                />
+              </div>
+              {sharingLoading && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Updating...
+                </div>
+              )}
+              {isShared && shareUrl && (
+                <div className="flex items-center gap-2 p-3 bg-background/50 rounded-lg border border-white/5">
+                  <input readOnly value={shareUrl} className="flex-1 bg-transparent text-xs text-muted-foreground outline-none min-w-0 truncate" data-testid="report-share-url" />
+                  <Button size="sm" variant="ghost" onClick={copyShareUrl} data-testid="copy-report-share-url">
+                    <Copy className="h-3 w-3" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </Layout>
   );

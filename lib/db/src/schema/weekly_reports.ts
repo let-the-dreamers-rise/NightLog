@@ -14,6 +14,7 @@ export const weeklyReportsTable = pgTable("weekly_reports", {
   summary: text("summary"),
   insights: text("insights").array().notNull().default([]),
   imageUrl: text("image_url"),
+  shareToken: text("share_token").unique(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

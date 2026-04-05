@@ -68,7 +68,7 @@ router.post("/dreams", requireAuth, async (req, res): Promise<void> => {
     userId: authReq.userId,
     title,
     content,
-    dreamedAt,
+    dreamedAt: dreamedAt instanceof Date ? dreamedAt.toISOString().split("T")[0] : String(dreamedAt),
     mood: mood ?? null,
     lucid: lucid ?? false,
     analysisStatus: "pending",
@@ -161,7 +161,7 @@ router.patch("/dreams/:id", requireAuth, async (req, res): Promise<void> => {
   const { title, content, dreamedAt, mood, lucid } = parseResult.data;
   if (title !== null && title !== undefined) updates.title = title;
   if (content !== null && content !== undefined) updates.content = content;
-  if (dreamedAt !== null && dreamedAt !== undefined) updates.dreamedAt = dreamedAt;
+  if (dreamedAt !== null && dreamedAt !== undefined) updates.dreamedAt = dreamedAt instanceof Date ? dreamedAt.toISOString().split("T")[0] : String(dreamedAt);
   if (mood !== undefined) updates.mood = mood;
   if (lucid !== null && lucid !== undefined) updates.lucid = lucid;
 

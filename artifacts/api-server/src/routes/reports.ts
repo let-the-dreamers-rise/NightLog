@@ -98,4 +98,53 @@ router.get("/reports/weekly/:id", requireAuth, async (req, res): Promise<void> =
   res.json(report);
 });
 
+// Share / unshare a weekly report (generates a public share token)
+router.post("/reports/weekly/:id/share", requireAuth, async (req, res): Promise<void> => {
+  const authReq = req as AuthenticatedRequest;
+  const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const { share } = req.body as { share?: boolean };
+
+  const [report] = await db.select().from(weeklyReportsTable).where(and(eq(weeklyReportsTable.id, id), eq(weeklyReportsTable.userId, authReq.userId)));
+  if (!report) {
+    res.status(404).json({ error: "Report not found" });
+    return;
+  }
+
+  if (share === false) {
+    // Remove share token
+    const [updated] = await db.update(weeklyReportsTable).set({ shareToken: null }).where(eq(weeklyReportsTable.id, id)).returning();
+    res.json(updated);
+    return;
+  }
+
+  const shareToken = report.shareToken ?? crypto.randomUUID();
+  const [updated] = await db.update(weeklyReportsTable).set({ shareToken }).where(eq(weeklyReportsTable.id, id)).returning();
+  res.json(updated);
+});
+
+// Public: get a report by share token (no auth required)
+router.get("/reports/shared/:shareToken", async (req, res): Promise<void> => {
+  const shareToken = Array.isArray(req.params.shareToken) ? req.params.shareToken[0] : req.params.shareToken;
+
+  const [report] = await db.select({
+    id: weeklyReportsTable.id,
+    weekStart: weeklyReportsTable.weekStart,
+    weekEnd: weeklyReportsTable.weekEnd,
+    dreamCount: weeklyReportsTable.dreamCount,
+    dominantEmotion: weeklyReportsTable.dominantEmotion,
+    dominantArchetype: weeklyReportsTable.dominantArchetype,
+    topSymbols: weeklyReportsTable.topSymbols,
+    summary: weeklyReportsTable.summary,
+    insights: weeklyReportsTable.insights,
+    imageUrl: weeklyReportsTable.imageUrl,
+    createdAt: weeklyReportsTable.createdAt,
+  }).from(weeklyReportsTable).where(eq(weeklyReportsTable.shareToken, shareToken));
+
+  if (!report) {
+    res.status(404).json({ error: "Report not found or not shared" });
+    return;
+  }
+  res.json(report);
+});
+
 export default router;

@@ -15,7 +15,7 @@ export default function Reports() {
   const generateMutation = useGenerateWeeklyReport();
 
   const handleGenerate = () => {
-    generateMutation.mutate({}, {
+    generateMutation.mutate(undefined, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListWeeklyReportsQueryKey() });
         toast({ title: "Mind Report generated", description: "Your weekly insights are ready." });
