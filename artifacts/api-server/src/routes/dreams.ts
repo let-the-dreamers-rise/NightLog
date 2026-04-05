@@ -5,6 +5,7 @@ import { eq, and, desc, sql, ilike, arrayContains, isNull } from "drizzle-orm";
 import { requireAuth, type AuthenticatedRequest } from "../lib/auth";
 import { analyzeDreamWithAI, generateDreamImage } from "../lib/aiService";
 import { ListDreamsQueryParams, CreateDreamBody, UpdateDreamBody, ShareDreamBody } from "@workspace/api-zod";
+import { checkAnalysisLimit } from "./billing";
 
 const router = Router();
 
@@ -196,6 +197,12 @@ router.post("/dreams/:id/analyze", requireAuth, async (req, res): Promise<void> 
   const [dream] = await db.select().from(dreamsTable).where(and(eq(dreamsTable.id, id), eq(dreamsTable.userId, authReq.userId), isNull(dreamsTable.archivedAt)));
   if (!dream) {
     res.status(404).json({ error: "Dream not found" });
+    return;
+  }
+
+  const canAnalyze = await checkAnalysisLimit(authReq.userId);
+  if (!canAnalyze) {
+    res.status(402).json({ error: "Free tier analysis limit reached. Upgrade to Premium for unlimited analysis.", code: "ANALYSIS_LIMIT_REACHED" });
     return;
   }
 

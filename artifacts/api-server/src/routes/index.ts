@@ -5,6 +5,8 @@ import dreamsRouter from "./dreams";
 import reportsRouter from "./reports";
 import repositoryRouter from "./repository";
 import usersRouter from "./users";
+import billingRouter from "./billing";
+import transcribeRouter from "./transcribe";
 
 const router: IRouter = Router();
 
@@ -14,5 +16,7 @@ router.use(dreamsRouter);
 router.use(reportsRouter);
 router.use(repositoryRouter);
 router.use(usersRouter);
+router.use(billingRouter);
+router.use(transcribeRouter);
 
 export default router;

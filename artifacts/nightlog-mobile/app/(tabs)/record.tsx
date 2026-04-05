@@ -1,7 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { Audio } from "expo-av";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -11,6 +12,7 @@ import {
   Text,
   TextInput,
   View,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -45,9 +47,70 @@ export default function RecordScreen() {
     new Date().toISOString().split("T")[0]
   );
   const [analyzing, setAnalyzing] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const recordingRef = useRef<Audio.Recording | null>(null);
 
   const createDream = useCreateDream();
   const analyzeDream = useAnalyzeDream();
+
+  async function startVoiceRecording() {
+    if (Platform.OS === "web") {
+      Alert.alert("Voice capture is not available on web.");
+      return;
+    }
+    try {
+      const permission = await Audio.requestPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert("Microphone permission required to record voice.");
+        return;
+      }
+      await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
+      const { recording: rec } = await Audio.Recording.createAsync(
+        Audio.RecordingOptionsPresets.HIGH_QUALITY
+      );
+      recordingRef.current = rec;
+      setRecording(true);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    } catch {
+      Alert.alert("Could not start recording. Please try again.");
+    }
+  }
+
+  async function stopVoiceRecording() {
+    if (!recordingRef.current) return;
+    setRecording(false);
+    setTranscribing(true);
+    try {
+      await recordingRef.current.stopAndUnloadAsync();
+      await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
+      const uri = recordingRef.current.getURI();
+      recordingRef.current = null;
+      if (!uri) {
+        setTranscribing(false);
+        return;
+      }
+      const formData = new FormData();
+      formData.append("file", { uri, name: "dream-voice.m4a", type: "audio/m4a" } as unknown as Blob);
+      const baseUrl = process.env.EXPO_PUBLIC_DOMAIN
+        ? `https://${process.env.EXPO_PUBLIC_DOMAIN}`
+        : "http://localhost:8080";
+      const resp = await fetch(`${baseUrl}/transcribe`, {
+        method: "POST",
+        body: formData,
+      });
+      if (resp.ok) {
+        const data = await resp.json() as { text: string };
+        setContent((prev) => prev ? prev + "\n" + data.text : data.text);
+      } else {
+        Alert.alert("Transcription unavailable. Your recording was not saved — please type your dream.");
+      }
+    } catch {
+      Alert.alert("Transcription failed. Please describe your dream in text.");
+    } finally {
+      setTranscribing(false);
+    }
+  }
 
   const canSubmit = title.trim().length > 0 && content.trim().length > 0;
 
@@ -225,7 +288,34 @@ export default function RecordScreen() {
         </View>
 
         <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>DESCRIBE YOUR DREAM</Text>
+          <View style={styles.labelRow}>
+            <Text style={[styles.label, { color: colors.mutedForeground }]}>DESCRIBE YOUR DREAM</Text>
+            {Platform.OS !== "web" && (
+              <Pressable
+                onPress={recording ? stopVoiceRecording : startVoiceRecording}
+                disabled={transcribing}
+                style={[
+                  styles.voiceBtn,
+                  {
+                    backgroundColor: recording ? "#EF4444" + "22" : colors.card,
+                    borderColor: recording ? "#EF4444" : colors.border,
+                    borderRadius: colors.radius,
+                  },
+                ]}
+              >
+                {transcribing ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <>
+                    <Feather name={recording ? "stop-circle" : "mic"} size={14} color={recording ? "#EF4444" : colors.mutedForeground} />
+                    <Text style={[styles.voiceBtnText, { color: recording ? "#EF4444" : colors.mutedForeground }]}>
+                      {recording ? "Stop" : "Voice"}
+                    </Text>
+                  </>
+                )}
+              </Pressable>
+            )}
+          </View>
           <TextInput
             style={[
               styles.textArea,
@@ -236,7 +326,7 @@ export default function RecordScreen() {
                 borderRadius: colors.radius,
               },
             ]}
-            placeholder="Write everything you remember — people, places, feelings, events..."
+            placeholder="Write or speak everything you remember — people, places, feelings, events..."
             placeholderTextColor={colors.mutedForeground}
             value={content}
             onChangeText={setContent}
@@ -399,5 +489,23 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 13,
     fontFamily: "Inter_400Regular",
+  },
+  labelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  voiceBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderWidth: 1,
+  },
+  voiceBtnText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 0.3,
   },
 });

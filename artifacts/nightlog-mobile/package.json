@@ -57,6 +57,7 @@
   },
   "dependencies": {
     "@clerk/expo": "^3.1.6",
+    "expo-av": "^16.0.8",
     "expo-secure-store": "^55.0.11"
   }
 }

@@ -47,6 +47,7 @@ function RootLayoutNav() {
     <ClerkAuthProvider>
       <Stack screenOptions={{ headerBackTitle: "Back" }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         <Stack.Screen
           name="dream/[id]"
           options={{
