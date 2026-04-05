@@ -15,7 +15,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
-import { useListRepository } from "@workspace/api-client-react";
+import { useListRepository, type ListRepositoryQueryResult } from "@workspace/api-client-react";
+
+type PublicDreamItem = NonNullable<ListRepositoryQueryResult>["dreams"][number];
 
 const EMOTION_COLORS: Record<string, string> = {
   joy: "#22C55E",
@@ -28,7 +30,7 @@ const EMOTION_COLORS: Record<string, string> = {
   disgust: "#A855F7",
 };
 
-function PublicDreamCard({ dream }: { dream: any }) {
+function PublicDreamCard({ dream }: { dream: PublicDreamItem }) {
   const colors = useColors();
   const emotionColor =
     dream.emotions?.[0] ? EMOTION_COLORS[dream.emotions[0]] ?? colors.primary : colors.primary;

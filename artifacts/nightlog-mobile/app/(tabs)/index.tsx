@@ -15,7 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
-import { useListDreams } from "@workspace/api-client-react";
+import { useListDreams, type GetDreamQueryResult } from "@workspace/api-client-react";
 
 const MOOD_COLORS: Record<string, string> = {
   happy: "#22C55E",
@@ -35,10 +35,10 @@ const MOOD_ICONS: Record<string, string> = {
   neutral: "minus",
 };
 
-function DreamCard({ dream, onPress }: { dream: any; onPress: () => void }) {
+function DreamCard({ dream, onPress }: { dream: GetDreamQueryResult; onPress: () => void }) {
   const colors = useColors();
   const moodColor = dream.mood ? MOOD_COLORS[dream.mood] ?? colors.primary : colors.primary;
-  const moodIcon = (dream.mood ? MOOD_ICONS[dream.mood] ?? "moon" : "moon") as any;
+  const moodIcon = (dream.mood ? MOOD_ICONS[dream.mood] ?? "moon" : "moon") as keyof typeof Feather.glyphMap;
 
   return (
     <Pressable
@@ -192,7 +192,7 @@ export default function DreamsScreen() {
           renderItem={({ item }) => (
             <DreamCard
               dream={item}
-              onPress={() => router.push(`/dream/${item.id}` as any)}
+              onPress={() => router.push({ pathname: "/dream/[id]", params: { id: item.id } })}
             />
           )}
           showsVerticalScrollIndicator={false}

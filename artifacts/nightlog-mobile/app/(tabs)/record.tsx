@@ -74,7 +74,7 @@ export default function RecordScreen() {
       setAnalyzing(false);
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.push(`/dream/${dream.id}` as any);
+      router.push({ pathname: "/dream/[id]", params: { id: dream.id } });
     } catch (err) {
       setAnalyzing(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);

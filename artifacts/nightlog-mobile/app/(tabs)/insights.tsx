@@ -26,7 +26,7 @@ function StatCard({
 }: {
   label: string;
   value: string | number;
-  icon: string;
+  icon: keyof typeof Feather.glyphMap;
   color: string;
 }) {
   const colors = useColors();
@@ -42,7 +42,7 @@ function StatCard({
       ]}
     >
       <View style={[statStyles.iconWrap, { backgroundColor: color + "22" }]}>
-        <Feather name={icon as any} size={20} color={color} />
+        <Feather name={icon} size={20} color={color} />
       </View>
       <Text style={[statStyles.value, { color: colors.foreground }]}>{value}</Text>
       <Text style={[statStyles.label, { color: colors.mutedForeground }]}>{label}</Text>
@@ -98,9 +98,10 @@ function TagBar({
         <View
           style={[
             barStyles.fill,
-            { width: `${Math.round(pct * 100)}%` as any, backgroundColor: color },
+            { flex: pct, backgroundColor: color },
           ]}
         />
+        <View style={{ flex: 1 - pct }} />
       </View>
       <Text style={[barStyles.count, { color: colors.mutedForeground }]}>{count}</Text>
     </View>
@@ -124,6 +125,7 @@ const barStyles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     overflow: "hidden",
+    flexDirection: "row",
   },
   fill: {
     height: 6,
