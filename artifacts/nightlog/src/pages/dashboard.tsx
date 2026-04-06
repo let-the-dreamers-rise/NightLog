@@ -2,8 +2,22 @@ import { Layout } from "@/components/layout";
 import { useGetDreamStats } from "@workspace/api-client-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Moon, Sparkles, Zap, Flame, TrendingUp, Plus, ArrowRight, Brain } from "lucide-react";
+import { Moon, Sparkles, Zap, Flame, TrendingUp, Plus, ArrowRight, Brain, Eye } from "lucide-react";
 import { format } from "date-fns";
+import {
+  RadarChart,
+  Radar,
+  PolarGrid,
+  PolarAngleAxis,
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Cell,
+} from "recharts";
+import { motion } from "framer-motion";
 
 function StatCard({
   label,
@@ -11,69 +25,62 @@ function StatCard({
   icon: Icon,
   color = "primary",
   suffix = "",
+  delay = 0,
 }: {
   label: string;
   value: number | string;
   icon: React.ElementType;
   color?: "primary" | "accent" | "emerald" | "rose";
   suffix?: string;
+  delay?: number;
 }) {
   const colorMap = {
-    primary: { bg: "bg-primary/12 border-primary/20", icon: "text-primary", text: "text-primary" },
-    accent: { bg: "bg-accent/12 border-accent/20", icon: "text-accent", text: "text-accent" },
-    emerald: { bg: "bg-emerald-500/12 border-emerald-500/20", icon: "text-emerald-400", text: "text-emerald-400" },
-    rose: { bg: "bg-rose-500/12 border-rose-500/20", icon: "text-rose-400", text: "text-rose-400" },
+    primary: {
+      bg: "bg-primary/10 border-primary/20",
+      icon: "text-primary",
+      glow: "rgba(139,92,246,0.15)",
+    },
+    accent: {
+      bg: "bg-accent/10 border-accent/20",
+      icon: "text-accent",
+      glow: "rgba(167,139,250,0.15)",
+    },
+    emerald: {
+      bg: "bg-emerald-500/10 border-emerald-500/20",
+      icon: "text-emerald-400",
+      glow: "rgba(52,211,153,0.15)",
+    },
+    rose: {
+      bg: "bg-rose-500/10 border-rose-500/20",
+      icon: "text-rose-400",
+      glow: "rgba(251,113,133,0.15)",
+    },
   };
   const c = colorMap[color];
 
   return (
-    <div className={`glass-card card-shimmer rounded-2xl p-5 border ${c.bg} relative overflow-hidden group card-hover`}>
-      <div className="absolute top-0 right-0 w-20 h-20 rounded-full blur-2xl opacity-20 group-hover:opacity-40 transition-opacity"
-        style={{ background: `radial-gradient(circle, currentColor, transparent)` }} />
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, delay }}
+      className={`glass-card rounded-2xl p-5 border ${c.bg} relative overflow-hidden group card-hover`}
+      style={{
+        boxShadow: `0 0 40px ${c.glow}`,
+      }}
+    >
       <div className={`h-10 w-10 rounded-xl ${c.bg} border flex items-center justify-center mb-4`}>
         <Icon className={`h-5 w-5 ${c.icon}`} />
       </div>
-      <div className="stat-number text-foreground" data-testid={`stat-${label.toLowerCase().replace(/\s/g, "-")}`}>
+      <div className="text-3xl font-bold text-foreground font-serif" data-testid={`stat-${label.toLowerCase().replace(/\s/g, "-")}`}>
         {value}{suffix}
       </div>
       <p className="text-xs text-muted-foreground mt-1 font-medium uppercase tracking-wider">{label}</p>
-    </div>
+    </motion.div>
   );
 }
 
-function TagBar({
-  tag,
-  count,
-  max,
-  color,
-}: {
-  tag: string;
-  count: number;
-  max: number;
-  color: "primary" | "accent" | "violet";
-}) {
-  const pct = max > 0 ? Math.round((count / max) * 100) : 0;
-  const barColor = {
-    primary: "from-primary/80 to-primary/40",
-    accent: "from-accent/80 to-accent/40",
-    violet: "from-violet-500/80 to-violet-500/40",
-  }[color];
-
-  return (
-    <div className="space-y-1.5 group">
-      <div className="flex justify-between text-sm items-center">
-        <span className="text-foreground capitalize font-medium text-xs">{tag}</span>
-        <span className="text-muted-foreground text-xs tabular-nums">{count}</span>
-      </div>
-      <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
-        <div
-          className={`h-full rounded-full bg-gradient-to-r ${barColor} transition-all duration-700 ease-out`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-    </div>
-  );
-}
+const EMOTION_COLORS = ["#8B5CF6", "#A78BFA", "#C4B5FD", "#7C3AED", "#6D28D9", "#5B21B6"];
+const ARCHETYPE_COLORS = ["#06B6D4", "#22D3EE", "#67E8F9", "#0891B2", "#0E7490", "#155E75"];
 
 export default function Dashboard() {
   const { data: stats, isLoading } = useGetDreamStats();
@@ -88,9 +95,9 @@ export default function Dashboard() {
               <div key={i} className="h-28 bg-card/30 rounded-2xl" />
             ))}
           </div>
-          <div className="grid md:grid-cols-3 gap-5">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-56 bg-card/20 rounded-2xl" />
+          <div className="grid md:grid-cols-2 gap-5">
+            {[1, 2].map((i) => (
+              <div key={i} className="h-72 bg-card/20 rounded-2xl" />
             ))}
           </div>
         </div>
@@ -105,15 +112,31 @@ export default function Dashboard() {
       </Layout>
     );
 
-  const maxEmotion = stats.topEmotions[0]?.count ?? 1;
-  const maxSymbol = stats.topSymbols[0]?.count ?? 1;
-  const maxArchetype = stats.topArchetypes[0]?.count ?? 1;
+  const radarData = stats.topEmotions.slice(0, 6).map(({ tag, count }) => ({
+    subject: tag.charAt(0).toUpperCase() + tag.slice(1),
+    value: count,
+  }));
+
+  const archetypeBarData = stats.topArchetypes.slice(0, 6).map(({ tag, count }) => ({
+    name: tag.charAt(0).toUpperCase() + tag.slice(1),
+    value: count,
+  }));
+
+  const symbolBarData = stats.topSymbols.slice(0, 6).map(({ tag, count }) => ({
+    name: tag.charAt(0).toUpperCase() + tag.slice(1),
+    value: count,
+  }));
 
   return (
     <Layout>
       <div className="space-y-8">
         {/* Header */}
-        <div className="flex items-start justify-between">
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className="flex items-start justify-between"
+        >
           <div>
             <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground/60 font-medium mb-1">
               Your Mind
@@ -128,19 +151,22 @@ export default function Dashboard() {
               <Plus className="h-4 w-4" /> Record Dream
             </Button>
           </Link>
-        </div>
+        </motion.div>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <StatCard label="Total Dreams" value={stats.totalDreams} icon={Moon} color="primary" />
-          <StatCard label="Analyzed" value={stats.analyzedDreams} icon={Sparkles} color="accent" />
-          <StatCard label="Lucid Dreams" value={stats.lucidDreams} icon={Zap} color="emerald" />
-          <StatCard label="Day Streak" value={stats.streakDays} icon={Flame} color="rose" suffix={stats.streakDays > 0 ? "🔥" : ""} />
+          <StatCard label="Total Dreams" value={stats.totalDreams} icon={Moon} color="primary" delay={0.05} />
+          <StatCard label="Analyzed" value={stats.analyzedDreams} icon={Sparkles} color="accent" delay={0.1} />
+          <StatCard label="Lucid Dreams" value={stats.lucidDreams} icon={Eye} color="emerald" delay={0.15} />
+          <StatCard label="Day Streak" value={stats.streakDays} icon={Flame} color="rose" suffix={stats.streakDays > 0 ? "🔥" : ""} delay={0.2} />
         </div>
 
         {/* Empty state */}
         {stats.totalDreams === 0 && (
-          <div
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5, delay: 0.25 }}
             className="rounded-3xl p-12 text-center"
             style={{
               background: "linear-gradient(135deg, rgba(139,92,246,0.08), rgba(139,92,246,0.03))",
@@ -160,75 +186,162 @@ export default function Dashboard() {
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
-          </div>
+          </motion.div>
         )}
 
         {/* Charts */}
         {stats.analyzedDreams > 0 && (
-          <div className="grid md:grid-cols-3 gap-5">
-            {[
-              {
-                title: "Top Emotions",
-                icon: Flame,
-                color: "accent" as const,
-                items: stats.topEmotions,
-                max: maxEmotion,
-                barColor: "accent" as const,
-                empty: "No emotions recorded yet.",
-              },
-              {
-                title: "Top Symbols",
-                icon: Sparkles,
-                color: "primary" as const,
-                items: stats.topSymbols,
-                max: maxSymbol,
-                barColor: "primary" as const,
-                empty: "No symbols recorded yet.",
-              },
-              {
-                title: "Archetypes",
-                icon: Brain,
-                color: "violet" as const,
-                items: stats.topArchetypes,
-                max: maxArchetype,
-                barColor: "violet" as const,
-                empty: "No archetypes recorded yet.",
-              },
-            ].map((section) => {
-              const Icon = section.icon;
-              return (
-                <div key={section.title} className="glass-card rounded-2xl p-5 border border-white/5">
-                  <div className="flex items-center gap-2 mb-5">
-                    <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center">
-                      <Icon className="h-3.5 w-3.5 text-primary" />
-                    </div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      {section.title}
-                    </h3>
+          <div className="grid md:grid-cols-2 gap-5">
+            {/* Emotions Radar Chart */}
+            {radarData.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.25 }}
+                className="glass-card rounded-2xl p-5 border border-white/5"
+              >
+                <div className="flex items-center gap-2 mb-4">
+                  <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <Flame className="h-3.5 w-3.5 text-primary" />
                   </div>
-                  <div className="space-y-3.5">
-                    {section.items.slice(0, 6).map(({ tag, count }) => (
-                      <TagBar
-                        key={tag}
-                        tag={tag}
-                        count={count}
-                        max={section.max}
-                        color={section.barColor}
-                      />
-                    ))}
-                    {section.items.length === 0 && (
-                      <p className="text-muted-foreground text-sm">{section.empty}</p>
-                    )}
-                  </div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Emotional Landscape
+                  </h3>
                 </div>
-              );
-            })}
+                <div className="h-56">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <RadarChart data={radarData} margin={{ top: 10, right: 20, bottom: 10, left: 20 }}>
+                      <PolarGrid
+                        stroke="rgba(255,255,255,0.06)"
+                        radialLines={false}
+                      />
+                      <PolarAngleAxis
+                        dataKey="subject"
+                        tick={{ fill: "rgba(255,255,255,0.45)", fontSize: 10, fontFamily: "Plus Jakarta Sans" }}
+                      />
+                      <Radar
+                        dataKey="value"
+                        stroke="#8B5CF6"
+                        fill="#8B5CF6"
+                        fillOpacity={0.25}
+                        strokeWidth={2}
+                      />
+                    </RadarChart>
+                  </ResponsiveContainer>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Symbols Bar Chart */}
+            {symbolBarData.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.3 }}
+                className="glass-card rounded-2xl p-5 border border-white/5"
+              >
+                <div className="flex items-center gap-2 mb-4">
+                  <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <Sparkles className="h-3.5 w-3.5 text-primary" />
+                  </div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Dream Symbols
+                  </h3>
+                </div>
+                <div className="h-56">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={symbolBarData}
+                      layout="vertical"
+                      margin={{ top: 0, right: 20, bottom: 0, left: 10 }}
+                    >
+                      <XAxis type="number" hide />
+                      <YAxis
+                        type="category"
+                        dataKey="name"
+                        width={80}
+                        tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 11, fontFamily: "Plus Jakarta Sans" }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          background: "rgba(14,13,28,0.95)",
+                          border: "1px solid rgba(255,255,255,0.08)",
+                          borderRadius: "8px",
+                          color: "#fff",
+                          fontSize: "12px",
+                        }}
+                        cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                        labelStyle={{ color: "rgba(255,255,255,0.7)" }}
+                      />
+                      <Bar dataKey="value" radius={[0, 6, 6, 0]} maxBarSize={18}>
+                        {symbolBarData.map((_, i) => (
+                          <Cell key={i} fill={EMOTION_COLORS[i % EMOTION_COLORS.length]} fillOpacity={0.85} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Archetypes */}
+            {archetypeBarData.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.35 }}
+                className="glass-card rounded-2xl p-5 border border-white/5 md:col-span-2"
+              >
+                <div className="flex items-center gap-2 mb-4">
+                  <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <Brain className="h-3.5 w-3.5 text-primary" />
+                  </div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Jungian Archetypes
+                  </h3>
+                </div>
+                <div className="h-48">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={archetypeBarData} margin={{ top: 0, right: 20, bottom: 0, left: 20 }}>
+                      <XAxis
+                        dataKey="name"
+                        tick={{ fill: "rgba(255,255,255,0.5)", fontSize: 10, fontFamily: "Plus Jakarta Sans" }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis hide />
+                      <Tooltip
+                        contentStyle={{
+                          background: "rgba(14,13,28,0.95)",
+                          border: "1px solid rgba(255,255,255,0.08)",
+                          borderRadius: "8px",
+                          color: "#fff",
+                          fontSize: "12px",
+                        }}
+                        cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                      />
+                      <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={40}>
+                        {archetypeBarData.map((_, i) => (
+                          <Cell key={i} fill={ARCHETYPE_COLORS[i % ARCHETYPE_COLORS.length]} fillOpacity={0.85} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </motion.div>
+            )}
           </div>
         )}
 
         {/* Recent Dreams */}
         {stats.recentDreams.length > 0 && (
-          <div>
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.4 }}
+          >
             <div className="flex items-center justify-between mb-5">
               <h2 className="font-serif text-xl font-medium">Recent Dreams</h2>
               <Link href="/journal">
@@ -238,39 +351,46 @@ export default function Dashboard() {
               </Link>
             </div>
             <div className="space-y-3">
-              {stats.recentDreams.map((dream) => (
-                <Link key={dream.id} href={`/journal/${dream.id}`}>
-                  <div className="glass-card rounded-2xl overflow-hidden hover:border-white/10 transition-all duration-300 cursor-pointer group card-hover flex items-center gap-4 p-4">
-                    {dream.imageUrl ? (
-                      <img
-                        src={dream.imageUrl}
-                        alt=""
-                        className="h-14 w-14 rounded-xl object-cover flex-shrink-0 opacity-80 group-hover:opacity-100 transition-opacity"
-                      />
-                    ) : (
-                      <div className="h-14 w-14 rounded-xl bg-primary/10 border border-primary/15 flex items-center justify-center flex-shrink-0">
-                        <Moon className="h-7 w-7 text-primary/30 group-hover:text-primary/50 transition-colors" />
+              {stats.recentDreams.map((dream, i) => (
+                <motion.div
+                  key={dream.id}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.3, delay: 0.45 + i * 0.05 }}
+                >
+                  <Link href={`/journal/${dream.id}`}>
+                    <div className="glass-card rounded-2xl overflow-hidden hover:border-white/10 transition-all duration-300 cursor-pointer group card-hover flex items-center gap-4 p-4">
+                      {dream.imageUrl ? (
+                        <img
+                          src={dream.imageUrl}
+                          alt=""
+                          className="h-14 w-14 rounded-xl object-cover flex-shrink-0 opacity-80 group-hover:opacity-100 transition-opacity"
+                        />
+                      ) : (
+                        <div className="h-14 w-14 rounded-xl bg-primary/10 border border-primary/15 flex items-center justify-center flex-shrink-0">
+                          <Moon className="h-7 w-7 text-primary/30 group-hover:text-primary/50 transition-colors" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-serif font-medium text-foreground truncate group-hover:text-primary transition-colors">
+                          {dream.title}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {format(new Date(dream.dreamedAt), "MMMM d, yyyy")}
+                        </p>
                       </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="font-serif font-medium text-foreground truncate group-hover:text-primary transition-colors">
-                        {dream.title}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {format(new Date(dream.dreamedAt), "MMMM d, yyyy")}
-                      </p>
+                      {dream.analysisStatus === "complete" && (
+                        <span className="flex-shrink-0 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs flex items-center gap-1">
+                          <Sparkles className="h-3 w-3" /> Analyzed
+                        </span>
+                      )}
+                      <TrendingUp className="h-4 w-4 text-muted-foreground/30 group-hover:text-primary/50 transition-colors flex-shrink-0" />
                     </div>
-                    {dream.analysisStatus === "complete" && (
-                      <span className="flex-shrink-0 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs flex items-center gap-1">
-                        <Sparkles className="h-3 w-3" /> Analyzed
-                      </span>
-                    )}
-                    <TrendingUp className="h-4 w-4 text-muted-foreground/30 group-hover:text-primary/50 transition-colors flex-shrink-0" />
-                  </div>
-                </Link>
+                  </Link>
+                </motion.div>
               ))}
             </div>
-          </div>
+          </motion.div>
         )}
       </div>
     </Layout>

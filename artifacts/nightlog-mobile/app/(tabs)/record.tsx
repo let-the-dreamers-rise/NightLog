@@ -95,7 +95,7 @@ export default function RecordScreen() {
       const baseUrl = process.env.EXPO_PUBLIC_DOMAIN
         ? `https://${process.env.EXPO_PUBLIC_DOMAIN}`
         : "http://localhost:8080";
-      const resp = await fetch(`${baseUrl}/transcribe`, {
+      const resp = await fetch(`${baseUrl}/api/transcribe`, {
         method: "POST",
         body: formData,
       });
