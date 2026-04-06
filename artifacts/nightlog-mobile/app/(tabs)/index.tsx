@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   Platform,
   Pressable,
   RefreshControl,
@@ -26,19 +27,21 @@ const MOOD_COLORS: Record<string, string> = {
   neutral: "#6B7280",
 };
 
-const MOOD_ICONS: Record<string, string> = {
-  happy: "sun",
-  peaceful: "cloud",
-  anxious: "wind",
-  sad: "cloud-drizzle",
-  terrified: "alert-triangle",
-  neutral: "minus",
+const MOOD_EMOJI: Record<string, string> = {
+  happy: "☀️",
+  peaceful: "🌙",
+  anxious: "🌀",
+  sad: "🌧️",
+  terrified: "⚡",
+  neutral: "○",
 };
 
 function DreamCard({ dream, onPress }: { dream: GetDreamQueryResult; onPress: () => void }) {
   const colors = useColors();
   const moodColor = dream.mood ? MOOD_COLORS[dream.mood] ?? colors.primary : colors.primary;
-  const moodIcon = (dream.mood ? MOOD_ICONS[dream.mood] ?? "moon" : "moon") as keyof typeof Feather.glyphMap;
+  const moodEmoji = dream.mood ? MOOD_EMOJI[dream.mood] ?? "🌙" : "🌙";
+  const hasImage = !!dream.imageUrl;
+  const analysisComplete = dream.analysisStatus === "complete";
 
   return (
     <Pressable
@@ -47,55 +50,87 @@ function DreamCard({ dream, onPress }: { dream: GetDreamQueryResult; onPress: ()
         styles.card,
         {
           backgroundColor: colors.card,
-          borderColor: colors.border,
+          borderColor: analysisComplete ? colors.primary + "30" : colors.border,
           borderRadius: colors.radius,
-          opacity: pressed ? 0.85 : 1,
+          opacity: pressed ? 0.88 : 1,
         },
       ]}
       testID="dream-card"
     >
-      <View style={styles.cardHeader}>
-        <View style={[styles.moodBadge, { backgroundColor: moodColor + "25" }]}>
-          <Feather name={moodIcon} size={14} color={moodColor} />
-        </View>
-        <Text style={[styles.dateText, { color: colors.mutedForeground }]}>
-          {new Date(dream.dreamedAt).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-          })}
-        </Text>
-        {dream.lucid && (
-          <View style={[styles.lucidBadge, { backgroundColor: colors.primary + "25" }]}>
-            <Text style={[styles.lucidText, { color: colors.primary }]}>Lucid</Text>
-          </View>
-        )}
-      </View>
-      <Text style={[styles.dreamTitle, { color: colors.foreground }]} numberOfLines={1}>
-        {dream.title}
-      </Text>
-      <Text style={[styles.dreamContent, { color: colors.mutedForeground }]} numberOfLines={2}>
-        {dream.content}
-      </Text>
-      {dream.symbols && dream.symbols.length > 0 && (
-        <View style={styles.tags}>
-          {dream.symbols.slice(0, 3).map((s: string) => (
-            <View
-              key={s}
-              style={[styles.tag, { backgroundColor: colors.secondary, borderColor: colors.border }]}
-            >
-              <Text style={[styles.tagText, { color: colors.mutedForeground }]}>{s}</Text>
+      {hasImage && (
+        <View style={styles.imageWrap}>
+          <Image
+            source={{ uri: dream.imageUrl! }}
+            style={styles.cardImage}
+            resizeMode="cover"
+          />
+          <View style={styles.imageGradient} />
+          {dream.lucid && (
+            <View style={[styles.lucidOverlay, { backgroundColor: colors.primary + "DD" }]}>
+              <Text style={styles.lucidOverlayText}>Lucid</Text>
             </View>
-          ))}
-          {dream.symbols.length > 3 && (
-            <Text style={[styles.tagText, { color: colors.mutedForeground }]}>
-              +{dream.symbols.length - 3}
-            </Text>
           )}
         </View>
       )}
-      {dream.analysisStatus === "complete" && dream.imageUrl && (
-        <View style={[styles.analyzedDot, { backgroundColor: colors.primary }]} />
-      )}
+
+      <View style={styles.cardBody}>
+        <View style={styles.cardHeader}>
+          <View style={[styles.moodPill, { backgroundColor: moodColor + "22", borderColor: moodColor + "40" }]}>
+            <Text style={styles.moodEmoji}>{moodEmoji}</Text>
+            {dream.mood && (
+              <Text style={[styles.moodText, { color: moodColor }]}>
+                {dream.mood.charAt(0).toUpperCase() + dream.mood.slice(1)}
+              </Text>
+            )}
+          </View>
+          <Text style={[styles.dateText, { color: colors.mutedForeground }]}>
+            {new Date(dream.dreamedAt).toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+            })}
+          </Text>
+          {!hasImage && dream.lucid && (
+            <View style={[styles.lucidBadge, { backgroundColor: colors.primary + "25" }]}>
+              <Text style={[styles.lucidText, { color: colors.primary }]}>Lucid</Text>
+            </View>
+          )}
+        </View>
+
+        <Text style={[styles.dreamTitle, { color: colors.foreground }]} numberOfLines={1}>
+          {dream.title}
+        </Text>
+
+        {!hasImage && (
+          <Text style={[styles.dreamContent, { color: colors.mutedForeground }]} numberOfLines={2}>
+            {dream.content}
+          </Text>
+        )}
+
+        {dream.symbols && dream.symbols.length > 0 && (
+          <View style={styles.tags}>
+            {dream.symbols.slice(0, 3).map((s: string) => (
+              <View
+                key={s}
+                style={[styles.tag, { backgroundColor: colors.primary + "15", borderColor: colors.primary + "30" }]}
+              >
+                <Text style={[styles.tagText, { color: colors.primary }]}>{s}</Text>
+              </View>
+            ))}
+            {dream.symbols.length > 3 && (
+              <Text style={[styles.tagMore, { color: colors.mutedForeground }]}>
+                +{dream.symbols.length - 3}
+              </Text>
+            )}
+          </View>
+        )}
+
+        {analysisComplete && (
+          <View style={styles.analyzedRow}>
+            <View style={[styles.analyzedDot, { backgroundColor: colors.primary }]} />
+            <Text style={[styles.analyzedText, { color: colors.primary }]}>AI analyzed</Text>
+          </View>
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -105,7 +140,9 @@ export default function DreamsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const [page] = useState(1);
+  const isWeb = Platform.OS === "web";
+  const topInset = isWeb ? 67 : insets.top;
 
   const { data, isLoading, refetch, isRefetching } = useListDreams({
     page,
@@ -114,8 +151,6 @@ export default function DreamsScreen() {
   });
 
   const dreams = data?.dreams ?? [];
-  const isWeb = Platform.OS === "web";
-  const topInset = isWeb ? 67 : insets.top;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -129,10 +164,19 @@ export default function DreamsScreen() {
           },
         ]}
       >
-        <Text style={[styles.headerTitle, { color: colors.foreground }]}>NightLog</Text>
-        <Text style={[styles.headerSubtitle, { color: colors.mutedForeground }]}>
-          Your dream journal
-        </Text>
+        <View style={styles.headerTop}>
+          <View>
+            <Text style={[styles.headerTitle, { color: colors.foreground }]}>NightLog</Text>
+            <Text style={[styles.headerSubtitle, { color: colors.mutedForeground }]}>
+              {dreams.length > 0
+                ? `${dreams.length} dream${dreams.length !== 1 ? "s" : ""} recorded`
+                : "Your dream journal"}
+            </Text>
+          </View>
+          <View style={[styles.moonIcon, { backgroundColor: colors.primary + "20", borderColor: colors.primary + "40" }]}>
+            <Feather name="moon" size={20} color={colors.primary} />
+          </View>
+        </View>
         <View
           style={[
             styles.searchBar,
@@ -145,10 +189,7 @@ export default function DreamsScreen() {
             placeholder="Search dreams..."
             placeholderTextColor={colors.mutedForeground}
             value={search}
-            onChangeText={(t) => {
-              setSearch(t);
-              setPage(1);
-            }}
+            onChangeText={(t) => setSearch(t)}
           />
           {search.length > 0 && (
             <Pressable onPress={() => setSearch("")}>
@@ -164,14 +205,16 @@ export default function DreamsScreen() {
         </View>
       ) : dreams.length === 0 ? (
         <View style={styles.emptyState}>
-          <Feather name="moon" size={48} color={colors.border} />
+          <View style={[styles.emptyIconWrap, { backgroundColor: colors.primary + "15", borderColor: colors.primary + "25" }]}>
+            <Feather name="moon" size={40} color={colors.primary} />
+          </View>
           <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
-            {search ? "No dreams found" : "No dreams yet"}
+            {search ? "No dreams found" : "Your first dream awaits"}
           </Text>
           <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
             {search
-              ? "Try a different search"
-              : "Tap Record to log your first dream"}
+              ? `No dreams match "${search}"`
+              : "Tap Record to begin your subconscious journey"}
           </Text>
         </View>
       ) : (
@@ -196,7 +239,6 @@ export default function DreamsScreen() {
             />
           )}
           showsVerticalScrollIndicator={false}
-          scrollEnabled={dreams.length > 0}
         />
       )}
     </View>
@@ -204,13 +246,17 @@ export default function DreamsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   header: {
     paddingHorizontal: 20,
     paddingBottom: 12,
     borderBottomWidth: 1,
+    gap: 12,
+  },
+  headerTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   headerTitle: {
     fontSize: 28,
@@ -218,10 +264,17 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   headerSubtitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: "Inter_400Regular",
     marginTop: 2,
-    marginBottom: 12,
+  },
+  moonIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   searchBar: {
     flexDirection: "row",
@@ -241,28 +294,68 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   card: {
-    padding: 16,
     borderWidth: 1,
+    overflow: "hidden",
     marginBottom: 0,
+  },
+  imageWrap: {
+    height: 160,
     position: "relative",
+  },
+  cardImage: {
+    width: "100%",
+    height: "100%",
+  },
+  imageGradient: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 80,
+    backgroundColor: "transparent",
+  },
+  lucidOverlay: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 99,
+  },
+  lucidOverlayText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    color: "#fff",
+  },
+  cardBody: {
+    padding: 14,
+    gap: 8,
   },
   cardHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginBottom: 8,
   },
-  moodBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  moodPill: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 99,
+    borderWidth: 1,
+  },
+  moodEmoji: {
+    fontSize: 11,
+  },
+  moodText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
   },
   dateText: {
     fontSize: 12,
-    fontFamily: "Inter_500Medium",
-    flex: 1,
+    fontFamily: "Inter_400Regular",
+    marginLeft: "auto",
   },
   lucidBadge: {
     paddingHorizontal: 8,
@@ -276,13 +369,11 @@ const styles = StyleSheet.create({
   dreamTitle: {
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-    marginBottom: 4,
   },
   dreamContent: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: "Inter_400Regular",
-    lineHeight: 20,
-    marginBottom: 10,
+    lineHeight: 19,
   },
   tags: {
     flexDirection: "row",
@@ -298,14 +389,27 @@ const styles = StyleSheet.create({
   tagText: {
     fontSize: 11,
     fontFamily: "Inter_500Medium",
+    textTransform: "capitalize",
+  },
+  tagMore: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+    alignSelf: "center",
+  },
+  analyzedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 2,
   },
   analyzedDot: {
-    position: "absolute",
-    top: 12,
-    right: 12,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  analyzedText: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
   },
   centered: {
     flex: 1,
@@ -316,8 +420,16 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
+    gap: 14,
     paddingHorizontal: 40,
+  },
+  emptyIconWrap: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   emptyTitle: {
     fontSize: 20,

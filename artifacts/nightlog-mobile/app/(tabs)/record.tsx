@@ -2,9 +2,10 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Audio } from "expo-av";
 import { useRouter } from "expo-router";
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Platform,
   Pressable,
   ScrollView,
@@ -12,7 +13,6 @@ import {
   Text,
   TextInput,
   View,
-  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -23,12 +23,12 @@ import {
 } from "@workspace/api-client-react";
 
 const MOODS = [
-  { key: "peaceful", label: "Peaceful", icon: "cloud" as const, color: "#60A5FA" },
-  { key: "happy", label: "Happy", icon: "sun" as const, color: "#22C55E" },
-  { key: "anxious", label: "Anxious", icon: "wind" as const, color: "#F59E0B" },
-  { key: "sad", label: "Sad", icon: "cloud-drizzle" as const, color: "#818CF8" },
-  { key: "terrified", label: "Terrified", icon: "alert-triangle" as const, color: "#EF4444" },
-  { key: "neutral", label: "Neutral", icon: "minus" as const, color: "#6B7280" },
+  { key: "peaceful", label: "Peaceful", emoji: "🌙", color: "#60A5FA" },
+  { key: "happy", label: "Happy", emoji: "☀️", color: "#22C55E" },
+  { key: "anxious", label: "Anxious", emoji: "🌀", color: "#F59E0B" },
+  { key: "sad", label: "Sad", emoji: "🌧️", color: "#818CF8" },
+  { key: "terrified", label: "Terrified", emoji: "⚡", color: "#EF4444" },
+  { key: "neutral", label: "Neutral", emoji: "○", color: "#6B7280" },
 ];
 
 export default function RecordScreen() {
@@ -50,21 +50,32 @@ export default function RecordScreen() {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const recordingRef = useRef<Audio.Recording | null>(null);
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const pulseLoop = useRef<Animated.CompositeAnimation | null>(null);
+
+  useEffect(() => {
+    if (recording) {
+      pulseLoop.current = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, { toValue: 1.18, duration: 700, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 700, useNativeDriver: true }),
+        ])
+      );
+      pulseLoop.current.start();
+    } else {
+      pulseLoop.current?.stop();
+      Animated.timing(pulseAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+    }
+  }, [recording]);
 
   const createDream = useCreateDream();
   const analyzeDream = useAnalyzeDream();
 
   async function startVoiceRecording() {
-    if (Platform.OS === "web") {
-      Alert.alert("Voice capture is not available on web.");
-      return;
-    }
+    if (Platform.OS === "web") return;
     try {
       const permission = await Audio.requestPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert("Microphone permission required to record voice.");
-        return;
-      }
+      if (!permission.granted) return;
       await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
       const { recording: rec } = await Audio.Recording.createAsync(
         Audio.RecordingOptionsPresets.HIGH_QUALITY
@@ -72,9 +83,7 @@ export default function RecordScreen() {
       recordingRef.current = rec;
       setRecording(true);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    } catch {
-      Alert.alert("Could not start recording. Please try again.");
-    }
+    } catch {}
   }
 
   async function stopVoiceRecording() {
@@ -86,10 +95,7 @@ export default function RecordScreen() {
       await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
       const uri = recordingRef.current.getURI();
       recordingRef.current = null;
-      if (!uri) {
-        setTranscribing(false);
-        return;
-      }
+      if (!uri) { setTranscribing(false); return; }
       const formData = new FormData();
       formData.append("file", { uri, name: "dream-voice.m4a", type: "audio/m4a" } as unknown as Blob);
       const baseUrl = process.env.EXPO_PUBLIC_DOMAIN
@@ -102,14 +108,9 @@ export default function RecordScreen() {
       if (resp.ok) {
         const data = await resp.json() as { text: string };
         setContent((prev) => prev ? prev + "\n" + data.text : data.text);
-      } else {
-        Alert.alert("Transcription unavailable. Your recording was not saved — please type your dream.");
       }
-    } catch {
-      Alert.alert("Transcription failed. Please describe your dream in text.");
-    } finally {
-      setTranscribing(false);
-    }
+    } catch {}
+    finally { setTranscribing(false); }
   }
 
   const canSubmit = title.trim().length > 0 && content.trim().length > 0;
@@ -117,7 +118,6 @@ export default function RecordScreen() {
   async function handleRecord() {
     if (!canSubmit) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
     try {
       const dream = await createDream.mutateAsync({
         data: {
@@ -128,17 +128,14 @@ export default function RecordScreen() {
           lucid,
         },
       });
-
       setAnalyzing(true);
       try {
         await analyzeDream.mutateAsync({ id: dream.id });
-      } catch {
-      }
+      } catch {}
       setAnalyzing(false);
-
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.push({ pathname: "/dream/[id]", params: { id: dream.id } });
-    } catch (err) {
+    } catch {
       setAnalyzing(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
@@ -158,9 +155,7 @@ export default function RecordScreen() {
           },
         ]}
       >
-        <Text style={[styles.headerTitle, { color: colors.foreground }]}>
-          Record Dream
-        </Text>
+        <Text style={[styles.headerTitle, { color: colors.foreground }]}>Record Dream</Text>
         <Text style={[styles.headerSubtitle, { color: colors.mutedForeground }]}>
           Capture your dream while it's fresh
         </Text>
@@ -171,6 +166,7 @@ export default function RecordScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {/* Title */}
         <View style={styles.field}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>DREAM TITLE</Text>
           <TextInput
@@ -179,7 +175,7 @@ export default function RecordScreen() {
               {
                 color: colors.foreground,
                 backgroundColor: colors.card,
-                borderColor: colors.border,
+                borderColor: title.length > 0 ? colors.primary + "50" : colors.border,
                 borderRadius: colors.radius,
               },
             ]}
@@ -191,25 +187,22 @@ export default function RecordScreen() {
           />
         </View>
 
+        {/* Date */}
         <View style={styles.field}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>DATE DREAMED</Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                color: colors.foreground,
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                borderRadius: colors.radius,
-              },
-            ]}
-            placeholder="YYYY-MM-DD"
-            placeholderTextColor={colors.mutedForeground}
-            value={dreamedAt}
-            onChangeText={setDreamedAt}
-          />
+          <View style={[styles.inputWrap, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
+            <Feather name="calendar" size={15} color={colors.mutedForeground} />
+            <TextInput
+              style={[styles.inputInner, { color: colors.foreground }]}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={colors.mutedForeground}
+              value={dreamedAt}
+              onChangeText={setDreamedAt}
+            />
+          </View>
         </View>
 
+        {/* Mood */}
         <View style={styles.field}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>HOW DID IT FEEL?</Text>
           <View style={styles.moods}>
@@ -223,25 +216,17 @@ export default function RecordScreen() {
                 style={[
                   styles.moodBtn,
                   {
-                    backgroundColor:
-                      mood === m.key ? m.color + "30" : colors.card,
+                    backgroundColor: mood === m.key ? m.color + "22" : colors.card,
                     borderColor: mood === m.key ? m.color : colors.border,
                     borderRadius: colors.radius,
                   },
                 ]}
               >
-                <Feather
-                  name={m.icon}
-                  size={18}
-                  color={mood === m.key ? m.color : colors.mutedForeground}
-                />
+                <Text style={styles.moodEmoji}>{m.emoji}</Text>
                 <Text
                   style={[
                     styles.moodLabel,
-                    {
-                      color:
-                        mood === m.key ? m.color : colors.mutedForeground,
-                    },
+                    { color: mood === m.key ? m.color : colors.mutedForeground },
                   ]}
                 >
                   {m.label}
@@ -251,11 +236,17 @@ export default function RecordScreen() {
           </View>
         </View>
 
+        {/* Lucid toggle */}
         <View style={styles.field}>
           <View style={styles.lucidRow}>
-            <Text style={[styles.label, { color: colors.mutedForeground }]}>
-              LUCID DREAM
-            </Text>
+            <View>
+              <Text style={[styles.label, { color: colors.mutedForeground }]}>LUCID DREAM</Text>
+              {lucid && (
+                <Text style={[styles.lucidNote, { color: colors.primary }]}>
+                  You knew you were dreaming
+                </Text>
+              )}
+            </View>
             <Pressable
               onPress={() => {
                 setLucid(!lucid);
@@ -272,48 +263,55 @@ export default function RecordScreen() {
               <View
                 style={[
                   styles.toggleThumb,
-                  {
-                    backgroundColor: "#fff",
-                    transform: [{ translateX: lucid ? 20 : 2 }],
-                  },
+                  { transform: [{ translateX: lucid ? 20 : 2 }] },
                 ]}
               />
             </Pressable>
           </View>
-          {lucid && (
-            <Text style={[styles.lucidNote, { color: colors.primary }]}>
-              You were aware this was a dream
-            </Text>
-          )}
         </View>
 
+        {/* Dream content */}
         <View style={styles.field}>
           <View style={styles.labelRow}>
             <Text style={[styles.label, { color: colors.mutedForeground }]}>DESCRIBE YOUR DREAM</Text>
-            {Platform.OS !== "web" && (
+            {!isWeb ? (
               <Pressable
                 onPress={recording ? stopVoiceRecording : startVoiceRecording}
                 disabled={transcribing}
-                style={[
+                style={({ pressed }) => [
                   styles.voiceBtn,
                   {
-                    backgroundColor: recording ? "#EF4444" + "22" : colors.card,
-                    borderColor: recording ? "#EF4444" : colors.border,
-                    borderRadius: colors.radius,
+                    backgroundColor: recording ? "#EF4444" + "18" : colors.primary + "18",
+                    borderColor: recording ? "#EF4444" : colors.primary + "60",
+                    borderRadius: 99,
+                    opacity: pressed ? 0.75 : 1,
                   },
                 ]}
               >
-                {transcribing ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                  <>
-                    <Feather name={recording ? "stop-circle" : "mic"} size={14} color={recording ? "#EF4444" : colors.mutedForeground} />
-                    <Text style={[styles.voiceBtnText, { color: recording ? "#EF4444" : colors.mutedForeground }]}>
-                      {recording ? "Stop" : "Voice"}
-                    </Text>
-                  </>
-                )}
+                <Animated.View style={[styles.voiceBtnInner, { transform: [{ scale: pulseAnim }] }]}>
+                  {transcribing ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : (
+                    <>
+                      <Feather
+                        name={recording ? "stop-circle" : "mic"}
+                        size={13}
+                        color={recording ? "#EF4444" : colors.primary}
+                      />
+                      <Text style={[styles.voiceBtnText, { color: recording ? "#EF4444" : colors.primary }]}>
+                        {recording ? "Stop" : "Voice"}
+                      </Text>
+                    </>
+                  )}
+                </Animated.View>
               </Pressable>
+            ) : (
+              <View style={[styles.webVoiceNote, { backgroundColor: colors.primary + "12", borderColor: colors.primary + "30", borderRadius: 99 }]}>
+                <Feather name="mic-off" size={11} color={colors.mutedForeground} />
+                <Text style={[styles.webVoiceText, { color: colors.mutedForeground }]}>
+                  Voice on mobile
+                </Text>
+              </View>
             )}
           </View>
           <TextInput
@@ -322,11 +320,11 @@ export default function RecordScreen() {
               {
                 color: colors.foreground,
                 backgroundColor: colors.card,
-                borderColor: colors.border,
+                borderColor: content.length > 0 ? colors.primary + "40" : colors.border,
                 borderRadius: colors.radius,
               },
             ]}
-            placeholder="Write or speak everything you remember — people, places, feelings, events..."
+            placeholder="Write everything you remember — people, places, feelings, symbols..."
             placeholderTextColor={colors.mutedForeground}
             value={content}
             onChangeText={setContent}
@@ -334,23 +332,25 @@ export default function RecordScreen() {
             textAlignVertical="top"
             maxLength={5000}
           />
-          <Text style={[styles.charCount, { color: colors.mutedForeground }]}>
+          <Text style={[styles.charCount, { color: content.length > 4500 ? "#F59E0B" : colors.mutedForeground }]}>
             {content.length}/5000
           </Text>
         </View>
 
+        {/* Submit */}
         <Pressable
           onPress={handleRecord}
           disabled={!canSubmit || isLoading}
           style={({ pressed }) => [
             styles.recordBtn,
             {
-              backgroundColor:
-                !canSubmit || isLoading
-                  ? colors.muted
-                  : colors.primary,
+              backgroundColor: !canSubmit || isLoading ? colors.muted : colors.primary,
               borderRadius: colors.radius,
               opacity: pressed ? 0.85 : 1,
+              shadowColor: colors.primary,
+              shadowOpacity: canSubmit ? 0.4 : 0,
+              shadowRadius: 16,
+              shadowOffset: { width: 0, height: 4 },
             },
           ]}
           testID="record-dream-button"
@@ -359,7 +359,7 @@ export default function RecordScreen() {
             <View style={styles.btnContent}>
               <ActivityIndicator color="#fff" size="small" />
               <Text style={styles.btnText}>
-                {analyzing ? "Analyzing with AI..." : "Saving..."}
+                {analyzing ? "AI is analyzing..." : "Saving..."}
               </Text>
             </View>
           ) : (
@@ -372,18 +372,23 @@ export default function RecordScreen() {
 
         {!canSubmit && (
           <Text style={[styles.hintText, { color: colors.mutedForeground }]}>
-            Add a title and description to record
+            Add a title and description to continue
           </Text>
         )}
+
+        <View style={[styles.aiNotice, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius }]}>
+          <Feather name="zap" size={13} color={colors.primary} />
+          <Text style={[styles.aiNoticeText, { color: colors.mutedForeground }]}>
+            Claude AI will analyze your dream for Jungian archetypes, symbols, and emotional patterns.
+          </Text>
+        </View>
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   header: {
     paddingHorizontal: 20,
     paddingBottom: 16,
@@ -395,7 +400,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   headerSubtitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: "Inter_400Regular",
     marginTop: 2,
   },
@@ -413,14 +418,27 @@ const styles = StyleSheet.create({
   },
   input: {
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 13,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
     borderWidth: 1,
   },
+  inputWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 10,
+    borderWidth: 1,
+  },
+  inputInner: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+  },
   textArea: {
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 13,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
     borderWidth: 1,
@@ -441,8 +459,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderWidth: 1,
+  },
+  moodEmoji: {
+    fontSize: 14,
   },
   moodLabel: {
     fontSize: 13,
@@ -452,6 +473,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  lucidNote: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    marginTop: 3,
   },
   toggle: {
     width: 44,
@@ -464,16 +490,46 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
+    backgroundColor: "#fff",
   },
-  lucidNote: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
+  labelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  voiceBtn: {
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  voiceBtnInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  voiceBtnText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 0.3,
+  },
+  webVoiceNote: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderWidth: 1,
+  },
+  webVoiceText: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
   },
   recordBtn: {
-    paddingVertical: 16,
+    paddingVertical: 17,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 4,
+    elevation: 8,
   },
   btnContent: {
     flexDirection: "row",
@@ -489,23 +545,20 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 13,
     fontFamily: "Inter_400Regular",
+    marginTop: -8,
   },
-  labelRow: {
+  aiNotice: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  voiceBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    alignItems: "flex-start",
+    gap: 8,
+    padding: 12,
     borderWidth: 1,
+    marginTop: 4,
   },
-  voiceBtnText: {
-    fontSize: 11,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 0.3,
+  aiNoticeText: {
+    flex: 1,
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 17,
   },
 });
