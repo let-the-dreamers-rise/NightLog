@@ -8,11 +8,12 @@ import { useParams, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Sparkles, Copy, Share2, Loader2, Brain, Flame, Hash, Lightbulb, FileText } from "lucide-react";
+import { ArrowLeft, Sparkles, Copy, Share2, Loader2, Brain, Flame, Hash, Lightbulb, FileText, Download, Moon } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
+import { useRef } from "react";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -30,11 +31,106 @@ function GlassCard({ children, className = "", delay = 0 }: { children: React.Re
   );
 }
 
+const EMOTION_EMOJI: Record<string, string> = {
+  awe: "✨", wonder: "🌟", peace: "🌙", joy: "☀️", love: "💜",
+  anxiety: "🌊", fear: "🌑", sadness: "💧", melancholy: "🍂",
+  anger: "🔥", curiosity: "🔮", confusion: "🌀", transcendence: "🌌",
+  nostalgia: "📖", mystery: "🗝️", revelation: "💡",
+};
+
+function WrappedCard({ report, shareUrl }: { report: NonNullable<ReturnType<typeof useGetWeeklyReport>["data"]>; shareUrl: string | null }) {
+  const emotionKey = report.dominantEmotion?.toLowerCase() ?? "";
+  const emoji = EMOTION_EMOJI[emotionKey] ?? "🌙";
+
+  return (
+    <div
+      className="rounded-3xl overflow-hidden relative"
+      style={{
+        background: "linear-gradient(135deg, #0E0829 0%, #1A0A3B 40%, #0A1A2E 100%)",
+        border: "1px solid rgba(139,92,246,0.3)",
+        boxShadow: "0 0 80px rgba(139,92,246,0.15), inset 0 1px 0 rgba(255,255,255,0.08)",
+      }}
+    >
+      {/* Orb background */}
+      <div className="absolute top-0 right-0 w-64 h-64 bg-primary/20 rounded-full blur-[80px] pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-48 h-48 bg-accent/10 rounded-full blur-[60px] pointer-events-none" />
+      <div className="absolute inset-0" style={{ background: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%238B5CF6' fill-opacity='0.03'%3E%3Ccircle cx='30' cy='30' r='1'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E\")" }} />
+
+      <div className="relative z-10 p-8">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-8 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center">
+              <Moon className="h-4 w-4 text-primary" />
+            </div>
+            <span className="font-serif text-sm font-semibold text-white/80 tracking-wide">NightLog</span>
+          </div>
+          <span className="text-xs uppercase tracking-[0.25em] text-primary/60 font-medium">Mind Report</span>
+        </div>
+
+        {/* Big stat */}
+        <div className="mb-8">
+          <div className="text-7xl mb-3">{emoji}</div>
+          <h2 className="font-serif text-4xl font-medium text-white leading-tight mb-1">
+            {report.dominantEmotion ?? "Dreaming"}
+          </h2>
+          <p className="text-white/50 text-sm">
+            {report.dominantArchetype && (
+              <span className="text-primary/70">The {report.dominantArchetype} · </span>
+            )}
+            {report.dreamCount} dream{report.dreamCount !== 1 ? "s" : ""} · {format(parseISO(report.weekStart), "MMM d")}–{format(parseISO(report.weekEnd), "MMM d, yyyy")}
+          </p>
+        </div>
+
+        {/* Symbols */}
+        {report.topSymbols.length > 0 && (
+          <div className="mb-8">
+            <p className="text-xs uppercase tracking-widest text-white/30 mb-3 font-medium">Recurring Symbols</p>
+            <div className="flex flex-wrap gap-2">
+              {report.topSymbols.slice(0, 5).map((s) => (
+                <span
+                  key={s}
+                  className="px-3 py-1 rounded-full text-sm font-medium"
+                  style={{
+                    background: "rgba(139,92,246,0.15)",
+                    border: "1px solid rgba(139,92,246,0.3)",
+                    color: "#C4B5FD",
+                  }}
+                >
+                  {s}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Summary snippet */}
+        {report.summary && (
+          <p className="text-white/50 text-sm leading-relaxed line-clamp-2 mb-8 italic border-l-2 border-primary/30 pl-3">
+            {report.summary}
+          </p>
+        )}
+
+        {/* Footer */}
+        <div className="flex items-center justify-between">
+          <div className="h-px flex-1 bg-gradient-to-r from-primary/20 to-transparent mr-4" />
+          {shareUrl ? (
+            <span className="text-xs text-white/25 font-mono truncate max-w-[200px]">{shareUrl.replace(/https?:\/\//, "")}</span>
+          ) : (
+            <span className="text-xs text-white/25">nightlog.app · dream journal</span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ReportDetail() {
   const { id } = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const wrappedCardRef = useRef<HTMLDivElement>(null);
 
   const { data: report, isLoading } = useGetWeeklyReport(id!, {
     query: { enabled: !!id, queryKey: getGetWeeklyReportQueryKey(id!) },
@@ -126,6 +222,43 @@ export default function ReportDetail() {
           <p className="text-muted-foreground mt-1 text-sm">
             {report.dreamCount} dream{report.dreamCount !== 1 ? "s" : ""} analyzed this week
           </p>
+        </motion.div>
+
+        {/* Dream Wrapped Card */}
+        <motion.div
+          ref={wrappedCardRef}
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.05 }}
+        >
+          <WrappedCard report={report} shareUrl={shareUrl} />
+          <div className="flex gap-2 mt-3">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-xs text-muted-foreground hover:text-foreground gap-1.5"
+              onClick={() => {
+                if (shareUrl) {
+                  navigator.clipboard.writeText(shareUrl);
+                  toast({ title: "Share link copied to clipboard" });
+                } else {
+                  toast({ title: "Enable sharing below to get a link", variant: "destructive" });
+                }
+              }}
+            >
+              <Copy className="h-3 w-3" /> Copy share link
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-xs text-muted-foreground hover:text-foreground gap-1.5"
+              onClick={() => {
+                toast({ title: "Tip: use your browser's screenshot tool to save this card ✨" });
+              }}
+            >
+              <Download className="h-3 w-3" /> Save card
+            </Button>
+          </div>
         </motion.div>
 
         {/* Dominant highlights */}

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { dreamsTable, userPreferencesTable } from "@workspace/db";
-import { eq, and, desc, sql, arrayContains, isNull } from "drizzle-orm";
+import { eq, and, desc, sql, arrayContains, isNull, inArray } from "drizzle-orm";
 import { ListRepositoryQueryParams } from "@workspace/api-zod";
 
 const router = Router();
@@ -40,7 +40,7 @@ router.get("/repository", async (req, res): Promise<void> => {
   const prefMap: Record<string, string | null> = {};
   
   if (userIds.length > 0) {
-    const prefs = await db.select({ userId: userPreferencesTable.userId, displayName: userPreferencesTable.displayName }).from(userPreferencesTable).where(sql`${userPreferencesTable.userId} = ANY(${userIds})`);
+    const prefs = await db.select({ userId: userPreferencesTable.userId, displayName: userPreferencesTable.displayName }).from(userPreferencesTable).where(inArray(userPreferencesTable.userId, userIds));
     for (const p of prefs) {
       prefMap[p.userId] = p.displayName;
     }

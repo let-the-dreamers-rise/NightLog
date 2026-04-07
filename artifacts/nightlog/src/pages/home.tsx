@@ -135,6 +135,7 @@ const dreamPreviews = [
     archetype: "The Hero",
     symbols: ["Tower", "Light", "Mirror"],
     gradient: "from-violet-900/60 to-indigo-900/40",
+    imageUrl: "https://images.unsplash.com/photo-1534447677768-be436bb09401?w=600&h=360&fit=crop",
   },
   {
     title: "Ocean of Clocks",
@@ -143,6 +144,7 @@ const dreamPreviews = [
     archetype: "The Shadow",
     symbols: ["Water", "Time", "Spiral"],
     gradient: "from-blue-900/60 to-purple-900/40",
+    imageUrl: "https://images.unsplash.com/photo-1518709594023-6eab9bab7b23?w=600&h=360&fit=crop",
   },
   {
     title: "The Silver Forest",
@@ -151,6 +153,7 @@ const dreamPreviews = [
     archetype: "The Sage",
     symbols: ["Tree", "Moon", "Path"],
     gradient: "from-emerald-900/50 to-teal-900/40",
+    imageUrl: "https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?w=600&h=360&fit=crop",
   },
 ];
 
@@ -271,13 +274,18 @@ export default function Home() {
                   animationDelay: `${i * 100}ms`,
                 }}
               >
-                {/* Gradient image placeholder */}
-                <div className={`h-44 bg-gradient-to-br ${dream.gradient} relative flex items-center justify-center overflow-hidden`}>
-                  <div className="absolute inset-0 opacity-30">
-                    <div className="w-32 h-32 rounded-full bg-white/10 blur-xl absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
+                {/* Dream artwork image */}
+                <div className={`h-44 bg-gradient-to-br ${dream.gradient} relative overflow-hidden`}>
+                  <img
+                    src={dream.imageUrl}
+                    alt={dream.title}
+                    className="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:opacity-95 group-hover:scale-105 transition-all duration-700"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                  <div className="absolute top-3 right-3 px-2 py-1 rounded-full bg-black/40 backdrop-blur-sm text-xs text-white/80 flex items-center gap-1">
+                    <Sparkles className="h-3 w-3 text-accent" /> AI Artwork
                   </div>
-                  <Moon className="h-14 w-14 text-white/20 group-hover:text-white/30 transition-colors" />
-                  <div className="absolute bottom-3 right-3 px-2 py-1 rounded-full glass text-xs text-white/70">
+                  <div className="absolute bottom-3 left-3 px-2 py-1 rounded-full glass text-xs text-white/70">
                     {dream.date}
                   </div>
                 </div>
