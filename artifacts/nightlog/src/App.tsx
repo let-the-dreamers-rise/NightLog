@@ -21,7 +21,12 @@ import Settings from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
-const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+// In production, proxy Clerk's Frontend API through our own domain so Clerk JS
+// loads correctly on .replit.app and any custom domain (no CNAME needed).
+// In development, fall back to an explicit env override or no proxy.
+const clerkProxyUrl = import.meta.env.PROD
+  ? `${window.location.origin}/api/__clerk`
+  : (import.meta.env.VITE_CLERK_PROXY_URL ?? undefined);
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 function stripBase(path: string): string {
