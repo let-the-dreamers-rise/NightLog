@@ -10,10 +10,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Mic, MicOff, Sparkles, Moon, Zap } from "lucide-react";
+import { Loader2, Mic, MicOff, Sparkles, Moon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useRef, useState, useCallback } from "react";
+import { useRef, useState, useEffect } from "react";
 
 const formSchema = z.object({
   title: z.string().min(1, "Title is required"),
@@ -32,110 +31,99 @@ const MOODS = [
   { value: "neutral", label: "Neutral", emoji: "🌙" },
 ];
 
+type SpeechRecognitionType = typeof window extends { SpeechRecognition: infer T } ? T : typeof window extends { webkitSpeechRecognition: infer T } ? T : never;
+
 function VoiceRecorder({ onTranscript }: { onTranscript: (text: string) => void }) {
   const [recording, setRecording] = useState(false);
-  const [transcribing, setTranscribing] = useState(false);
-  const [pulseSize, setPulseSize] = useState(0);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const animFrameRef = useRef<number | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
+  const [supported, setSupported] = useState(true);
+  const [dots, setDots] = useState(0);
+  const recognitionRef = useRef<InstanceType<SpeechRecognitionType> | null>(null);
+  const finalTranscriptRef = useRef("");
   const { toast } = useToast();
 
-  const animatePulse = useCallback(() => {
-    if (analyserRef.current) {
-      const data = new Uint8Array(analyserRef.current.frequencyBinCount);
-      analyserRef.current.getByteFrequencyData(data);
-      const avg = data.reduce((a, b) => a + b, 0) / data.length;
-      setPulseSize(avg / 128);
-    }
-    animFrameRef.current = requestAnimationFrame(animatePulse);
+  useEffect(() => {
+    const SR = (window as Window & { SpeechRecognition?: new () => InstanceType<SpeechRecognitionType>; webkitSpeechRecognition?: new () => InstanceType<SpeechRecognitionType> }).SpeechRecognition || (window as Window & { webkitSpeechRecognition?: new () => InstanceType<SpeechRecognitionType> }).webkitSpeechRecognition;
+    if (!SR) setSupported(false);
   }, []);
 
-  async function startRecording() {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const audioCtx = new AudioContext();
-      const source = audioCtx.createMediaStreamSource(stream);
-      const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 256;
-      source.connect(analyser);
-      analyserRef.current = analyser;
+  useEffect(() => {
+    if (!recording) return;
+    const id = setInterval(() => setDots(d => (d + 1) % 4), 400);
+    return () => clearInterval(id);
+  }, [recording]);
 
-      const mr = new MediaRecorder(stream, { mimeType: "audio/webm" });
-      chunksRef.current = [];
-      mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
-      mr.start(100);
-      mediaRecorderRef.current = mr;
-      setRecording(true);
-      animatePulse();
-    } catch {
-      toast({ title: "Microphone access denied", description: "Please allow mic access to use voice recording.", variant: "destructive" });
-    }
+  function startRecording() {
+    const SR = (window as Window & { SpeechRecognition?: new () => InstanceType<SpeechRecognitionType>; webkitSpeechRecognition?: new () => InstanceType<SpeechRecognitionType> }).SpeechRecognition || (window as Window & { webkitSpeechRecognition?: new () => InstanceType<SpeechRecognitionType> }).webkitSpeechRecognition;
+    if (!SR) return;
+
+    const recognition = new SR() as InstanceType<SpeechRecognitionType> & {
+      lang: string; continuous: boolean; interimResults: boolean;
+      start(): void; stop(): void;
+      onresult: ((e: { results: SpeechRecognitionResultList }) => void) | null;
+      onerror: ((e: { error: string }) => void) | null;
+      onend: (() => void) | null;
+    };
+    recognition.lang = "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    finalTranscriptRef.current = "";
+
+    recognition.onresult = (e: { results: SpeechRecognitionResultList }) => {
+      let text = "";
+      for (let i = 0; i < e.results.length; i++) {
+        if (e.results[i].isFinal) text += e.results[i][0].transcript + " ";
+      }
+      finalTranscriptRef.current = text;
+    };
+
+    recognition.onerror = (e: { error: string }) => {
+      if (e.error !== "no-speech") {
+        toast({ title: "Mic error", description: "Could not access microphone.", variant: "destructive" });
+      }
+      stopRecording();
+    };
+
+    recognition.onend = () => {
+      setRecording(false);
+      const text = finalTranscriptRef.current.trim();
+      if (text) {
+        onTranscript(text);
+        toast({ title: "Voice captured", description: "Your dream has been transcribed." });
+      }
+    };
+
+    recognition.start();
+    recognitionRef.current = recognition as InstanceType<SpeechRecognitionType>;
+    setRecording(true);
   }
 
-  async function stopRecording() {
-    if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-    setPulseSize(0);
-    const mr = mediaRecorderRef.current;
-    if (!mr) return;
-
-    mr.stop();
-    mr.stream.getTracks().forEach(t => t.stop());
+  function stopRecording() {
+    recognitionRef.current?.stop();
     setRecording(false);
-    setTranscribing(true);
-
-    await new Promise<void>((resolve) => { mr.onstop = () => resolve(); });
-
-    try {
-      const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-      const formData = new FormData();
-      formData.append("file", blob, "dream-audio.webm");
-      const resp = await fetch("/api/transcribe", { method: "POST", body: formData });
-      if (!resp.ok) throw new Error("transcription failed");
-      const data = await resp.json() as { text: string };
-      onTranscript(data.text);
-      toast({ title: "Voice captured", description: "Your words have been transcribed." });
-    } catch {
-      toast({ title: "Transcription failed", description: "Please type your dream instead.", variant: "destructive" });
-    } finally {
-      setTranscribing(false);
-    }
   }
 
-  if (transcribing) {
-    return (
-      <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-primary text-xs">
-        <Loader2 className="h-3 w-3 animate-spin" />
-        Transcribing...
-      </div>
-    );
-  }
+  if (!supported) return null;
 
   if (recording) {
     return (
       <button
         type="button"
         onClick={stopRecording}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium transition-all relative overflow-hidden"
+        className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium transition-all"
         style={{
           backgroundColor: "rgba(239,68,68,0.15)",
           border: "1px solid rgba(239,68,68,0.4)",
           color: "#ef4444",
         }}
       >
-        <div
-          className="absolute inset-0 bg-red-500/10 rounded-xl transition-transform"
-          style={{ transform: `scale(${1 + pulseSize * 0.4})`, opacity: 0.7 }}
-        />
-        <MicOff className="h-3.5 w-3.5 relative z-10 animate-pulse" />
-        <span className="relative z-10">Stop recording</span>
-        <span className="relative z-10 flex gap-0.5 items-end h-3">
+        <MicOff className="h-3.5 w-3.5 animate-pulse" />
+        <span>Listening{".".repeat(dots)}</span>
+        <span className="flex gap-0.5 items-end h-3">
           {[0.4, 0.7, 1.0, 0.7, 0.4].map((h, i) => (
             <span
               key={i}
               className="w-0.5 bg-red-400 rounded-full animate-pulse"
-              style={{ height: `${h * 100 * (0.5 + pulseSize * 0.5)}%`, animationDelay: `${i * 100}ms` }}
+              style={{ height: `${h * 100}%`, animationDelay: `${i * 120}ms` }}
             />
           ))}
         </span>
