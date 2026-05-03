@@ -7,6 +7,7 @@ import repositoryRouter from "./repository";
 import usersRouter from "./users";
 import billingRouter from "./billing";
 import transcribeRouter from "./transcribe";
+import extrasRouter from "./extras";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(repositoryRouter);
 router.use(usersRouter);
 router.use(billingRouter);
 router.use(transcribeRouter);
+router.use(extrasRouter);
 
 export default router;

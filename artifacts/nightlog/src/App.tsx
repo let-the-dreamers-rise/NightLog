@@ -18,7 +18,13 @@ import Explore from "@/pages/explore";
 import SharedDream from "@/pages/shared-dream";
 import SharedReport from "@/pages/shared-report";
 import Settings from "@/pages/settings";
+import Cinema from "@/pages/cinema";
+import Connections from "@/pages/connections";
+import Timeline from "@/pages/timeline";
+import Dna from "@/pages/dna";
 import NotFound from "@/pages/not-found";
+import { QuickCapture } from "@/components/quick-capture";
+import { WakeUpReplay } from "@/components/wake-up-replay";
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 // In production, proxy Clerk's Frontend API through our own domain so Clerk JS
@@ -158,9 +164,16 @@ function ClerkProviderWithRoutes() {
           <Route path="/reports/shared/:shareToken" component={SharedReport} />
           
           <Route path="/settings" component={Settings} />
-          
+
+          <Route path="/cinema/:id" component={Cinema} />
+          <Route path="/connections" component={Connections} />
+          <Route path="/timeline" component={Timeline} />
+          <Route path="/dna/:username" component={Dna} />
+
           <Route component={NotFound} />
         </Switch>
+        <QuickCapture />
+        <WakeUpReplay />
       </QueryClientProvider>
     </ClerkProvider>
   );

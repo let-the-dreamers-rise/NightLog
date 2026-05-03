@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Sparkles, Share2, Loader2, Pencil, Trash2, Check, X, Copy, Eye, EyeOff, Brain, Flame, Hash, Quote } from "lucide-react";
+import { ArrowLeft, Sparkles, Share2, Loader2, Pencil, Trash2, Check, X, Copy, Eye, EyeOff, Brain, Flame, Hash, Quote, Play } from "lucide-react";
 import { format } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -136,6 +136,14 @@ export default function JournalDetail() {
           <div className="flex gap-2">
             {!isEditing ? (
               <>
+                <Button
+                  size="sm"
+                  onClick={() => setLocation(`/cinema/${dream.id}`)}
+                  className="bg-primary/15 text-primary hover:bg-primary/25 border border-primary/30 rounded-xl gap-1.5"
+                  data-testid="cinema-button"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" /> Play in Cinema
+                </Button>
                 <Button variant="ghost" size="icon" onClick={handleStartEdit} className="h-8 w-8" data-testid="edit-dream-button">
                   <Pencil className="h-3.5 w-3.5" />
                 </Button>

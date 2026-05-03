@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Book, LayoutDashboard, LineChart, Globe, Settings, LogOut, Menu, Moon, Plus } from "lucide-react";
+import { Book, LayoutDashboard, LineChart, Globe, Settings, LogOut, Menu, Moon, Plus, Network, Clock, Fingerprint } from "lucide-react";
 import { useClerk, useUser } from "@clerk/react";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
@@ -9,6 +9,8 @@ import { useState } from "react";
 const navItems = [
   { name: "Journal", href: "/journal", icon: Book },
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { name: "Connections", href: "/connections", icon: Network },
+  { name: "Time Machine", href: "/timeline", icon: Clock },
   { name: "Reports", href: "/reports", icon: LineChart },
   { name: "Explore", href: "/explore", icon: Globe },
 ];
@@ -16,6 +18,7 @@ const navItems = [
 function NavLinks({ onClose }: { onClose?: () => void }) {
   const [location] = useLocation();
   const { signOut } = useClerk();
+  const { user } = useUser();
 
   return (
     <>
@@ -56,6 +59,22 @@ function NavLinks({ onClose }: { onClose?: () => void }) {
         </Link>
 
         <div className="pt-3 border-t border-border/30 space-y-1">
+          {user && (
+            <Link href={`/dna/${user.id}`}>
+              <div
+                onClick={onClose}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 cursor-pointer text-sm font-medium ${
+                  location.startsWith("/dna")
+                    ? "sidebar-item-active text-white"
+                    : "text-muted-foreground hover:bg-white/5 hover:text-foreground"
+                }`}
+                data-testid="nav-dna"
+              >
+                <Fingerprint style={{ height: "18px", width: "18px" }} />
+                Dream DNA
+              </div>
+            </Link>
+          )}
           <Link href="/settings">
             <div
               onClick={onClose}

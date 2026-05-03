@@ -18,6 +18,8 @@ import {
   Cell,
 } from "recharts";
 import { motion } from "framer-motion";
+import { TonightsBriefCard } from "@/components/tonights-brief";
+import { Network } from "lucide-react";
 
 function StatCard({
   label,
@@ -152,6 +154,9 @@ export default function Dashboard() {
             </Button>
           </Link>
         </motion.div>
+
+        {/* Tonight's Brief */}
+        {stats.totalDreams > 0 && <TonightsBriefCard />}
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -333,6 +338,31 @@ export default function Dashboard() {
               </motion.div>
             )}
           </div>
+        )}
+
+        {/* Connections preview */}
+        {stats.analyzedDreams >= 2 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.38 }}
+          >
+            <Link href="/connections">
+              <div className="rounded-2xl p-5 cursor-pointer group transition-all hover:border-primary/30 flex items-center gap-4" style={{
+                background: "linear-gradient(135deg, rgba(6,182,212,0.08), rgba(139,92,246,0.05))",
+                border: "1px solid rgba(6,182,212,0.2)",
+              }} data-testid="dashboard-connections-link">
+                <div className="h-12 w-12 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center flex-shrink-0">
+                  <Network className="h-5 w-5 text-cyan-400" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-serif text-lg font-medium text-foreground group-hover:text-cyan-300 transition-colors">Dream Connections</h3>
+                  <p className="text-xs text-muted-foreground">Visualize the web of shared symbols and archetypes across your dreams.</p>
+                </div>
+                <ArrowRight className="h-4 w-4 text-cyan-400/50 group-hover:text-cyan-400 group-hover:translate-x-1 transition-all" />
+              </div>
+            </Link>
+          </motion.div>
         )}
 
         {/* Recent Dreams */}

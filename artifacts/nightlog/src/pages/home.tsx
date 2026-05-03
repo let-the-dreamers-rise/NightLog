@@ -5,6 +5,7 @@ import {
   Star, BookOpen, TrendingUp, Share2, ChevronRight
 } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { OnboardingCinematic } from "@/components/onboarding-cinematic";
 
 function StarField() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -160,6 +161,7 @@ const dreamPreviews = [
 export default function Home() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col relative overflow-hidden">
+      <OnboardingCinematic />
       {/* Animated background orbs */}
       <div className="absolute top-[-5%] left-[-5%] w-[55%] h-[55%] bg-primary/12 rounded-full blur-[160px] animate-orb-drift pointer-events-none" />
       <div className="absolute top-[20%] right-[-10%] w-[40%] h-[40%] bg-primary/8 rounded-full blur-[130px] animate-float-slow pointer-events-none" style={{ animationDelay: "3s" }} />
@@ -366,6 +368,26 @@ export default function Home() {
               title="Share & Explore"
               description="Share your dream reports publicly, explore the community repository, and discover what humanity dreams about."
               delay={500}
+            />
+            <FeatureCard
+              icon={Activity}
+              title="Dream Cinema"
+              description="Replay any dream as an immersive cinematic — Ken Burns artwork, ambient drones, and your narration as floating typewriter text."
+              accent
+              delay={600}
+            />
+            <FeatureCard
+              icon={Brain}
+              title="Dream Connections Graph"
+              description="Watch your dreams form a living constellation, linked by shared symbols and Jungian archetypes in a force-directed map."
+              delay={700}
+            />
+            <FeatureCard
+              icon={Star}
+              title="Dream DNA"
+              description="A shareable fingerprint of your subconscious — your archetype ring, symbol cloud, and lucid percentage at a glance."
+              accent
+              delay={800}
             />
           </div>
         </section>

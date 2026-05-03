@@ -93,6 +93,34 @@ export interface WeeklyReportContent {
   topSymbols: string[];
 }
 
+export async function generateTonightsBriefWithAI(
+  recent: Array<{ title: string; symbols: string[]; archetypes: string[]; emotions: string[] }>
+): Promise<string> {
+  const summary = recent
+    .slice(0, 5)
+    .map(
+      (d, i) =>
+        `${i + 1}. "${d.title}" — symbols: ${d.symbols.slice(0, 3).join(", ")}; archetypes: ${d.archetypes.slice(0, 2).join(", ")}; emotions: ${d.emotions.slice(0, 2).join(", ")}`,
+    )
+    .join("\n");
+
+  const prompt = `You are a Jungian dream analyst writing a single short, evocative paragraph (2-3 sentences, max 60 words) titled "Tonight's Brief" — a poetic prediction of what the dreamer's subconscious might explore tonight, based on patterns in their recent dreams. Be specific, intimate, and a little mysterious. Do NOT use the dreamer's name or the words "tonight your mind" verbatim.
+
+Recent dreams:
+${summary}
+
+Respond with ONLY the brief text, no quotes, no preamble.`;
+
+  const response = await anthropic.messages.create({
+    model: "claude-sonnet-4-5",
+    max_tokens: 200,
+    messages: [{ role: "user", content: prompt }],
+  });
+
+  const text = response.content[0].type === "text" ? response.content[0].text : "";
+  return text.trim().replace(/^["']|["']$/g, "");
+}
+
 export async function generateWeeklyReportWithAI(
   dreams: Array<{ title: string; content: string; symbols: string[]; emotions: string[]; archetypes: string[] }>
 ): Promise<WeeklyReportContent> {
